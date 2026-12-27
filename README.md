@@ -18,15 +18,19 @@ Open [the local tracker](http://127.0.0.1:5050). Type a city, airport name or co
 
 For subsequent launches, run only `.venv/bin/python app.py`. Flask serves the built React interface and the API on the same port.
 
+## Filtering and comparing
+
+Web searches start with all airlines and economy tiers. Combine airlines, a USD price range, elapsed travel time, local departure and arrival windows, same-day arrival, exact stops, connection airport and maximum time per layover. A time window ending earlier than it starts spans midnight. Flight durations include connections. Filters narrow the returned options within your original stop limits.
+
+Use the sort menu and arrow to change the order. Bookmark flights and select **Shortlist** to compare them in any order. Shortlists are temporary. The results URL remembers outbound filters, sorting and the current tab. Reopening it checks current fares. App links require access to a running instance.
+
+Returns inherit the airlines, price range and sorting. Set return timing and connection filters separately. Prices in the return picker cover both directions.
+
 ## Watching searches
-
-Web searches include all airlines and economy tiers by default. Filter by airline on the results page. The URL stores the search and selected airline. Reopening it checks current fares. App links require access to a running instance.
-
-For one-way fares, use **Booking options**. The United booking form is a manual fallback because its prefilled search can require a return date. Confirm fares and seat rules before booking.
 
 Use **Flights** to narrow the list and **Trends** to compare the current matching fare with route-wide prices. Hover, tap or use the arrow keys on the chart to inspect observations. Switching tabs preserves the filters and updates the URL.
 
-Choose **Watch search** from either tab. Confirm your route, dates and stop range, select all airlines or a subset of those returned, and optionally set a maximum price. Each check records the lowest available matching fare, even above your target. The app flags prices at or below the target. Different airline selections create separate watches. Reopen the same selection to update the price target or stop watching. Stopping deletes that watch and its samples. Existing individual-flight watches keep tracking their original flights.
+Choose **Watch search** from either tab. Confirm your route, dates and stop range, select all airlines or a subset of those returned, and optionally set a target price. Watches use the outbound filters. A maximum price filter excludes more expensive offers. A target price keeps those observations and flags deals. The app flags prices at or below the target. Different airline selections create separate watches. Reopen the same selection to update the price target or stop watching. Stopping deletes that watch and its samples. Existing individual-flight watches keep tracking their original flights.
 
 The Python server checks saved searches every six hours while running, including after restarting when overdue. Keep the computer awake and connected for regular checks. The browser can close. Stop limits apply to the outbound and the return picker. Watches track the outbound estimate. Round-trip totals may change with the return options.
 
@@ -34,9 +38,7 @@ The chart for a watch uses successful observations in order. Missing results are
 
 ## Booking options
 
-Travelers need only a browser. **Booking options** opens the selected Google Flights itinerary. For a fresh United one-way result the backend first checks for a direct airline link. It requires one identifiable United seller option and matching flight numbers. If unavailable, choose the airline on Google Flights. For round trips, select **Choose return** beside an outbound flight. A follow-up search pins that flight and lists compatible returns with the price for the entire trip. Choosing a return opens Google Flights with both directions encoded. If Google cannot load the pairing, start a fresh search. The tracker never adds two independent one-way fares together. Always confirm the fare and terms before purchase.
-
-The optional server lookup uses Playwright and Chrome on the server only, with a fresh browser session. Install the Python package with `.venv/bin/python -m pip install -r requirements-booking.txt` on a host with Chrome. The normal itinerary and airline search links work without this optional setup. No United redirect is saved.
+Each flight has one **Google Flights** link. It opens the selected itinerary in a new tab. For round trips, the link opens Google Flights with the outbound selected. To select both flights in the tracker, click **Choose return** under the price and select a return. Prices in the picker include both flights. Confirm the itinerary and fare before purchase.
 
 ## Development
 
@@ -79,4 +81,4 @@ printed search link before booking. Failed or empty searches add no history.
 For automatic email alerts on significant changes, turn on
 [Google Flights price tracking](https://support.google.com/travel/answer/6235879).
 
-Run offline tests with `.venv/bin/python -m unittest`.
+Run offline tests with `.venv/bin/python -m unittest` and `node --test frontend/filters.test.js`.

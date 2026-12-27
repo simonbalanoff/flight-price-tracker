@@ -179,7 +179,7 @@ function Length({ label, value, onChange }) {
   const h = value == null ? undefined : Math.floor(value / 60),
     m = value == null ? undefined : value % 60;
   return (
-    <div className="length">
+    <div className="length" role="group" aria-label={label}>
       <b>{label}</b>
       <div>
         <Field
@@ -239,6 +239,7 @@ export default function Controls({ list, target, compact = false }) {
   });
   const invalid = c.minPrice > c.maxPrice || c.minDuration > c.maxDuration;
   const active = names.length || Object.keys(c).length || only;
+  const best = visible.length ? Math.min(...visible.map((f) => f.price)) : null;
   return (
     <div
       className={"tools" + (compact ? " compact" : "")}
@@ -339,7 +340,7 @@ export default function Controls({ list, target, compact = false }) {
                   All airlines
                 </button>
                 {airlines.map((n) => {
-                  const fare = fares.find((f) => f.airline === n);
+                  const fare = list.eligible.find((f) => f.airline === n);
                   return (
                     <button
                       type="button"
@@ -387,7 +388,12 @@ export default function Controls({ list, target, compact = false }) {
             {panel === "Times" && (
               <>
                 {["depart", "arrive"].map((key) => (
-                  <div className="timePair" key={key}>
+                  <div
+                    className="timePair"
+                    role="group"
+                    aria-label={key === "depart" ? "Departure" : "Arrival"}
+                    key={key}
+                  >
                     <Field
                       label={key === "depart" ? "Depart from" : "Arrive from"}
                       type="time"
@@ -457,10 +463,13 @@ export default function Controls({ list, target, compact = false }) {
             </small>
           )}
           {panel === "Travel time" && (
-            <small>Total elapsed time including connections.</small>
+            <small>Hours and minutes, including connections.</small>
           )}
           {panel === "Stops" && (
-            <small>Within the stop limits of your search.</small>
+            <small>
+              Within your original stop limits. Nonstops always satisfy a
+              layover limit.
+            </small>
           )}
         </div>
       )}
@@ -468,7 +477,11 @@ export default function Controls({ list, target, compact = false }) {
         <small role="status">
           {invalid
             ? "Minimum exceeds maximum"
-            : visible.length + " of " + fares.length + " flights"}
+            : visible.length +
+              " of " +
+              fares.length +
+              " flights" +
+              (best !== null && !picked.length ? " · From $" + best : "")}
         </small>
         {picked.length > 0 && (
           <button

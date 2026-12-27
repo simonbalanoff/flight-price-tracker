@@ -450,7 +450,10 @@ summary {
   gap: 12px;
 }
 .links a {
-  font-size: 12px;
+  font-size: 13px;
+  gap: 3px;
+  font-weight: 550;
+  white-space: nowrap;
   text-decoration: none;
 }
 .links a:hover {
@@ -901,15 +904,24 @@ dialog .watchButton {
     padding: 0 11px;
   }
 }
-.links .chooseReturn {
-  background: #e7f0fe;
-  color: #164fae;
-  font-size: 13px;
-  padding: 8px 12px;
+.flightList button.chooseReturn {
+  display: grid;
+  justify-items: end;
+  margin-left: auto;
+  background: transparent;
+  color: inherit;
+  padding: 3px 0;
+  gap: 1px;
+}
+.chooseReturn span {
+  display: flex;
+  align-items: center;
+  color: #165dc2;
+  font-size: 12px;
   white-space: nowrap;
 }
-.links .chooseReturn:hover {
-  background: #d7e7ff;
+.chooseReturn:hover span {
+  text-decoration: underline;
 }
 .returnDialog {
   width: min(540px, 95vw);
@@ -1310,5 +1322,198 @@ button.pick:hover {
   }
   .returnList {
     max-height: none;
+  }
+}
+
+@container (max-width:480px) {
+  .filterFields > .length {
+    flex-basis: 45%;
+  }
+  .filterFields > .length + button {
+    flex-basis: 100%;
+  }
+  .toolButtons button {
+    overflow-wrap: anywhere;
+  }
+  .filterFields > label {
+    min-width: 105px;
+  }
+  .timePair input {
+    min-width: 0;
+    max-width: 100%;
+    font-family: inherit;
+  }
+  .timePair label {
+    min-width: 0;
+  }
+  .matchLine {
+    gap: 5px;
+  }
+  .matchLine button {
+    padding-inline: 2px;
+    font-size: 12px;
+  }
+  .sorter select {
+    appearance: none;
+    text-overflow: ellipsis;
+    padding-left: 2px;
+  }
+  .sorter button {
+    flex-shrink: 0;
+  }
+  .length > b {
+    white-space: normal;
+  }
+}
+.flightList .option:has(.pick[aria-pressed="true"]),
+.returnOption:has(.pick[aria-pressed="true"]) {
+  background: #f1f7ff;
+}
+
+.prefs {
+  margin: 0;
+  font-size: 13px;
+}
+.prefs > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.prefs label {
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.prefs input[type="checkbox"] {
+  accent-color: #1766dc;
+  margin: 0;
+}
+.prefs > label {
+  display: grid;
+  margin-top: 8px;
+}
+.prefs input[name="codes"] {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid #cad4e1;
+  border-radius: 8px;
+}
+.prefs small,
+.alertControl small {
+  font-size: 12px;
+  margin-top: 5px;
+}
+.nearby {
+  font-size: 13px;
+  margin: 10px 0;
+}
+.nearby button,
+.pairWatch,
+.alertControl button {
+  color: #175dc1;
+  background: #eaf2ff;
+}
+.nearby button {
+  margin-bottom: 5px;
+}
+.dayStrip,
+.watchGroups {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+.dayStrip a,
+.watchGroups button {
+  flex: 1 1 110px;
+  display: grid;
+  text-align: center;
+  gap: 3px;
+  padding: 9px 4px;
+  background: white;
+  border: 1px solid #dce3ed;
+  border-radius: 10px;
+  color: #48617c;
+  text-decoration: none;
+  font-size: 12px;
+  margin: 0;
+}
+.dayStrip b,
+.watchGroups b,
+.watchMetrics b {
+  font-size: 17px;
+  color: #142842;
+  font-variant-numeric: tabular-nums;
+}
+.dayStrip .lowest b,
+.watchMetrics .saving {
+  color: #107453;
+}
+.dayStrip a:hover,
+.watchGroups button:hover,
+.dayStrip [aria-current],
+.watchGroups [aria-pressed="true"],
+.pairWatch[aria-pressed="true"],
+.alertControl [aria-pressed="true"] {
+  border-color: #1766dc;
+  background: #edf5ff;
+  color: #164eaf;
+}
+.pairWatch[aria-pressed="true"],
+.alertControl [aria-pressed="true"] {
+  color: white;
+  background: #175dc1;
+}
+.returnOption a {
+  min-width: 0;
+}
+.dashboardTitle,
+.watchMetrics {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 18px 0;
+}
+.dashboardTitle h1 {
+  margin: 0;
+}
+.watchMetrics {
+  margin: 0;
+  gap: 8px;
+  padding: 10px 0;
+  border-top: 1px solid #e5ebf2;
+}
+.watchMetrics .chart {
+  width: 35%;
+  max-width: 240px;
+}
+.advice {
+  background: #edf5ff;
+  color: #274869;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+  margin: 10px 0;
+}
+.advice b {
+  color: #154e9f;
+  margin-right: 5px;
+}
+@media (max-width: 600px) {
+  .watchMetrics .chart {
+    width: 100%;
+    margin: auto;
+  }
+  .watchGroups button {
+    flex-basis: 30%;
+  }
+  .dayStrip a {
+    flex-basis: 30%;
+  }
+  .returnOption .pairWatch {
+    padding: 6px;
   }
 }

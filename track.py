@@ -33,6 +33,9 @@ def make_query(args):
             leg.max_stops = maximum
     return create_query(flights=legs, trip="round-trip" if args.back else "one-way",
                         currency="USD", language="en-US",
+                        carry_on_bags=int(getattr(args, "carry", False)),
+                        checked_bags=int(getattr(args, "checked", False)),
+                        hide_separate_and_self_transfer=getattr(args, "through", False),
                         exclude_basic_economy=getattr(args, "standard", False))
 
 
@@ -98,6 +101,9 @@ def prepare(args):
               f"{stops} " + ",".join(args.airline or ["all"]))
     if getattr(args, "standard", False):
         search += " standard"
+    for flag in ("carry", "checked", "through"):
+        if getattr(args, flag, False):
+            search += " " + flag
     return query, search, "https://www.google.com/travel/flights?" + urlencode(query.params())
 
 

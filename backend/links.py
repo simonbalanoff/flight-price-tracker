@@ -60,6 +60,10 @@ def itinerary(query, legs, fare_token=None, *, outbound=None):
     if complete:
         data += message(16, integer(1, 2**64 - 1))
     data += integer(19, info.trip)
+    # Keep the query's fare and baggage preferences on both selected-leg requests.
+    for field in ("data", "seat", "trip", "passengers"):
+        info.ClearField(field)
+    data += info.SerializeToString()
     params = {"tfs": encoded(data)}
     # Preserve the fare reference as returned by Google, including any + or /.
     if isinstance(fare_token, str) and fare_token:

@@ -1,3 +1,4 @@
+import { preferences, flags } from "./insights";
 import { matches, setFilters, filterLabels } from "./filters";
 import { useRef, useState } from "react";
 import { Eye, EyeOff, Check, X } from "lucide-react";
@@ -24,6 +25,8 @@ export function searchUrl(w) {
     destination: t.destination,
     depart: t.depart,
   });
+  for (const key of Object.keys(flags)) if (t[key]) q.set(key, "1");
+  if (t.airline?.length) q.set("codes", t.airline.join(","));
   if (t.back) q.set("back", t.back);
   if (w.target) q.set("target", w.target);
   for (const [key, value] of Object.entries(savedStops(t)))
@@ -38,6 +41,7 @@ export function sameSearch(w, r, names) {
     stops = savedStops(t);
   return (
     w.search &&
+    preferences(t) === preferences(r) &&
     JSON.stringify(Object.entries(t.filters || {}).sort()) ===
       JSON.stringify(Object.entries(r.filters || {}).sort()) &&
     t.origin === r.origin &&
@@ -145,6 +149,7 @@ export function SearchActions({
               {r.origin} {r.back ? "↔" : "→"} {r.destination}
             </b>
             <span>{stopSummary(r)}</span>
+            <small>{preferences(r)}</small>
             <small>
               {r.dateLabel} · {r.back ? "Round trip" : "One way"}
             </small>

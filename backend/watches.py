@@ -53,6 +53,11 @@ def best_match(options, airlines, criteria=None):
                key=lambda f: f["price"], default=None)
 
 
+def pair(out, inbound):
+    return {**out, "id": out["id"] + "~" + inbound["id"], "returnFlight": inbound,
+            "price": inbound["price"], "itinerary": inbound["itinerary"]}
+
+
 def add(args, item, target, market, *, search=False):
     # Flight IDs begin with an airport code. Reserve '*' for a whole search.
     flight = "*" if search else item["id"]
@@ -89,11 +94,19 @@ def remove(key):
         db.execute("DELETE FROM watches WHERE id=?", (key,))
 
 
+def search_group(row):
+    # Several watches can evaluate different criteria on one set of live fares.
+    trip = json.loads(row["trip"])
+    trip.pop("watch_airlines", None)
+    trip.pop("filters", None)
+    return json.dumps(trip, sort_keys=True)
+
+
 def check_due():
     with lock, closing(connect()) as db:
         due = db.execute("SELECT * FROM watches WHERE checked<=? ORDER BY trip",
                          (time.time() - INTERVAL,)).fetchall()
-        for trip, group in groupby(due, lambda row: row["trip"]):
+        for trip, group in groupby(sorted(due, key=search_group), search_group):
             args = unpack(trip)
             if args.depart < date.today():
                 continue
@@ -104,14 +117,34 @@ def check_due():
             except Exception:
                 logging.exception("Watch check failed")
                 items, market, status = {}, None, "failed"
-            with db:
-                for row in group:
-                    if row["flight"] == "*":
-                        item = best_match(items.values(), args.watch_airlines, getattr(args, "filters", None))
-                    else:
-                        item = items.get(row["flight"])
+            # Fetch each selected outbound's returns once, outside SQLite transactions.
+            returns = {}
+            for row in group:
+                item_status = status
+                if "~" in row["flight"]:
+                    out_id, in_id = row["flight"].split("~", 1)
+                    out = items.get(out_id)
+                    item = None
+                    if out:
+                        if out_id not in returns:
+                            try:
+                                options, _ = flights.fetch(track.make_query(args), args, outbound=out)
+                                returns[out_id] = {f["id"]: f for f in options}
+                            except Exception:
+                                logging.exception("Return check failed")
+                                returns[out_id] = None
+                        if returns[out_id] is None:
+                            item_status = "failed"
+                        elif in_id in returns[out_id]:
+                            item = pair(out, returns[out_id][in_id])
+                elif row["flight"] == "*":
+                    criteria = json.loads(row["trip"])
+                    item = best_match(items.values(), criteria["watch_airlines"], criteria.get("filters"))
+                else:
+                    item = items.get(row["flight"])
+                with db:
                     if db.execute("SELECT 1 FROM watches WHERE id=?", (row["id"],)).fetchone():
-                        observe(db, row["id"], item, market, "ok" if item else status)
+                        observe(db, row["id"], item, market, "ok" if item else item_status)
 
 
 def run():

@@ -1,3 +1,5 @@
+import { Preferences, useAlerts } from "./FareTools";
+import { flags } from "./insights";
 import { Results, Watchlist } from "./Flights";
 import { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -40,8 +42,14 @@ const trip = {
   depart: iso(parseDay("depart")),
   back: iso(parseDay("back")),
   target: Number(params.get("target")) || 0,
-  airlines: [],
-  standard: false,
+  airlines: [
+    ...new Set(
+      (params.get("codes") || "").toUpperCase().split(/[, ]+/).filter(Boolean),
+    ),
+  ].sort(),
+  ...Object.fromEntries(
+    Object.keys(flags).map((k) => [k, params.get(k) === "1"]),
+  ),
   minStops: Number(params.get("minStops") || 0),
   maxStops: params.has("maxStops")
     ? Number(params.get("maxStops"))
@@ -96,6 +104,7 @@ function StopRange() {
 function App() {
   const [watching, setWatching] = useState(false);
   const [rows, setRows] = useState(null);
+  const alerts = useAlerts(rows);
   const [airports, setAirports] = useState([]);
   const [route, setRoute] = useState([trip.origin, trip.destination]);
   const [round, setRound] = useState(!!trip.back);
@@ -150,6 +159,26 @@ function App() {
       depart: iso(dates.from),
     });
     if (dates.to) query.set("back", iso(dates.to));
+    if (origin === trip.origin && destination === trip.destination) {
+      for (const [key, value] of params) {
+        if (
+          ![
+            "origin",
+            "destination",
+            "depart",
+            "back",
+            "target",
+            "minStops",
+            "maxStops",
+            "nonstop",
+            "tab",
+            "codes",
+            ...Object.keys(flags),
+          ].includes(key)
+        )
+          query.append(key, value);
+      }
+    }
     for (const [key, value] of fields) if (value) query.append(key, value);
     location.assign("/results?" + query);
   }
@@ -275,6 +304,7 @@ function App() {
                       </label>
                       <StopRange />
                     </div>
+                    <Preferences trip={trip} />
                     <div className="summary" aria-live="polite">
                       <CalendarDays size={18} />
                       {display(dates.from) || "Select departure"}
@@ -319,7 +349,12 @@ function App() {
           )}
         </div>
         {watching && (
-          <Watchlist airports={airports} rows={rows} refresh={refresh} />
+          <Watchlist
+            alerts={alerts}
+            airports={airports}
+            rows={rows}
+            refresh={refresh}
+          />
         )}
       </main>
     </>

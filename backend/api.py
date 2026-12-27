@@ -15,6 +15,7 @@ from flask import Blueprint, request, current_app
 import track
 
 recent = OrderedDict()
+return_sets = OrderedDict()
 cache_lock = Lock()
 api = Blueprint("api", __name__)
 airports = airportsdata.load("IATA")
@@ -54,6 +55,9 @@ def search():
                            airline=sorted(set(codes)) or None, nonstop=maximum == 0,
                            min_stops=minimum, max_stops=maximum,
                            standard=data.get("standard") is True)
+    for flag in ("carry", "checked", "through"):
+        if data.get(flag) is True:
+            setattr(args, flag, True)
     query, key, url = track.prepare(args)
     try:
         options, market = flights.fetch(query, args)
@@ -62,6 +66,8 @@ def search():
         return {"error": "Couldn’t load fares. Try Google Flights directly.", "url": url}, 502
     if not options:
         return {"error": "No matching fares returned.", "url": url}
+    if data.get("preview") is True:
+        return {"fares": options}
     lowest = {}
     for item in options:
         lowest.setdefault(item["airline"], item["price"])
@@ -97,7 +103,17 @@ def watch():
         return {"error":"Please refresh this search before watching."},409
     _, args, options, market = cached
     search = "flight" not in data
-    if search:
+    if "returnId" in data:
+        if search or not args.back:
+            return {"error": "Choose both flights."}, 400
+        with cache_lock:
+            returns = return_sets.get((data["token"], data["flight"])) if isinstance(data["flight"], str) else None
+        out = next((f for f in options if f["id"] == data["flight"]), None)
+        inbound = next((f for f in returns or [] if f["id"] == data["returnId"]), None)
+        if not out or not inbound:
+            return {"error": "Refresh return options and try again."}, 409
+        item = watches.pair(out, inbound)
+    elif search:
         names = data.get("airlines", [])
         available = {f["airline"] for f in options}
         if not isinstance(names, list) or not all(isinstance(n, str) and n in available for n in names):
@@ -151,6 +167,10 @@ def return_options():
         returns, _ = flights.fetch(track.make_query(args), args, outbound=item)
     except Exception:
         return {"error": "Couldn’t load return flights. Try again or continue on Google Flights."}, 502
+    with cache_lock:
+        return_sets[request.get_json()["token"], item["id"]] = returns
+        if len(return_sets) > 64:
+            return_sets.popitem(last=False)
     return {"returns": returns}, 200, {"Cache-Control": "no-store"}
 
 

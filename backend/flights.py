@@ -1,5 +1,6 @@
 """Adapter for the two outbound groups in Google Flights' embedded data."""
 import json
+import time
 from .links import itinerary, selected_legs
 from types import SimpleNamespace
 from urllib.parse import parse_qsl, urlsplit
@@ -79,18 +80,28 @@ def fetch(query, args, *, outbound=None):
         request = ReturnQuery(outbound["itinerary"])
         criteria = SimpleNamespace(**{**vars(args), "origin": args.destination,
                                       "destination": args.origin, "depart": args.back})
-    html = fetch_flights_html(request)
+    for attempt in range(2):
+        try:
+            html = fetch_flights_html(request)
+            break
+        except Exception as exc:
+            if attempt or not any(word in str(exc).lower() for word in
+                                  ("timeout", "timed out", "connection reset", "temporarily unavailable")):
+                raise
+            time.sleep(0.6)
     script = LexborHTMLParser(html).css_first(r"script.ds\:1")
     if not script:
         raise ValueError("Missing flights data")
     data = script.text().split("data:", 1)[1].rsplit(",", 1)[0]
     payload = json.loads(data.removesuffix("errorHasStatus: true").rstrip(","))
     found = {}
+    malformed = 0
     for group in payload[2:4]:
         for row in (group and group[0]) or []:
             try:
                 item = option(row, criteria)
             except (TypeError, IndexError, ValueError, KeyError):
+                malformed += 1
                 continue
             if item and (item["id"] not in found or item["price"] < found[item["id"]]["price"]):
                 if outbound:
@@ -104,4 +115,6 @@ def fetch(query, args, *, outbound=None):
                     query, legs, row[1][1] if len(row[1]) > 1 else None,
                     outbound=outbound["segments"] if outbound else None)
                 found[item["id"]] = item
+    if malformed and not found:
+        raise ValueError("Unreadable fare data")
     return sorted(found.values(), key=lambda f: f["price"]), None if outbound else insights(payload, args)

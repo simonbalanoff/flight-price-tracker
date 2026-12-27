@@ -1,7 +1,8 @@
 import { createPortal } from "react-dom";
 import Controls, { useList, FlightInfo, Pick, accent } from "./Controls";
 import { useState, useRef } from "react";
-import { X, ArrowUpRight } from "lucide-react";
+import { preferences } from "./insights";
+import { Eye, EyeOff, X, ArrowUpRight, ChevronDown } from "lucide-react";
 
 function day(iso) {
   return new Date(iso + "T12:00:00").toLocaleDateString("en-US", {
@@ -11,7 +12,14 @@ function day(iso) {
   });
 }
 
-export default function ReturnPicker({ trip, outbound, target, list }) {
+export default function ReturnPicker({
+  trip,
+  outbound,
+  target,
+  list,
+  rows,
+  refresh,
+}) {
   const dialog = useRef(null);
   const [fares, setFares] = useState(null);
   const [error, setError] = useState("");
@@ -51,7 +59,10 @@ export default function ReturnPicker({ trip, outbound, target, list }) {
           if (!fares) load();
         }}
       >
-        Choose return →
+        <strong>From ${outbound.price}</strong>
+        <span>
+          Choose return <ChevronDown size={12} aria-hidden="true" />
+        </span>
       </button>
       {createPortal(
         <dialog
@@ -81,13 +92,17 @@ export default function ReturnPicker({ trip, outbound, target, list }) {
             {trip.destination} → {trip.origin} · {day(trip.back)}
           </b>
           <small>
-            Prices include both flights. Select a return to open booking
-            options.
+            Prices include both flights. Select a return to open Google Flights.
           </small>
           {loading && <p role="status">Checking return fares…</p>}
           {error && <p role="alert">{error}</p>}
           {opened && fares?.length > 0 && (
-            <Returns fares={fares} target={target} parent={list} />
+            <Returns
+              {...{ rows, refresh, trip, outbound }}
+              fares={fares}
+              target={target}
+              parent={list}
+            />
           )}
           {fares?.length === 0 && (
             <p>No returns matched your original search.</p>
@@ -109,7 +124,34 @@ export default function ReturnPicker({ trip, outbound, target, list }) {
   );
 }
 
-function Returns({ fares, target, parent }) {
+function Returns({ fares, target, parent, rows, refresh, trip, outbound }) {
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function toggle(f, saved) {
+    setBusy(true);
+    setError("");
+    try {
+      const res = saved
+        ? await fetch("/api/watches/" + saved.id, { method: "DELETE" })
+        : await fetch("/api/watches", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              token: trip.token,
+              flight: outbound.id,
+              returnId: f.id,
+              target: target || null,
+            }),
+          });
+      if (!res.ok)
+        throw Error((await res.json()).error || "Could not change watch.");
+      await refresh();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
   const { minPrice, maxPrice } = parent.filters;
   const list = useList(fares, {
     names: parent.names,
@@ -121,30 +163,57 @@ function Returns({ fares, target, parent }) {
   });
   return (
     <>
+      <small>
+        Use the eye to watch an exact round trip
+        {target ? " · Target $" + target : ""}.
+      </small>
+      {error && <p role="alert">{error}</p>}
       <Controls list={list} target={target} compact />
       {list.visible.length === 0 ? (
         <p>No matching returns. Clear filters to see all options.</p>
       ) : (
         <div className="returnList">
-          {list.visible.map((f) => (
-            <div
-              key={f.id}
-              className="returnOption"
-              style={{ "--carrier": accent(f.code) }}
-            >
-              <Pick flight={f} list={list} />
-              <a href={f.itinerary} target="_blank" rel="noreferrer">
-                <FlightInfo flight={f} />
-                <div className="right">
-                  <strong>${f.price}</strong>
-                  <small>
-                    {target >= f.price ? "Target met" : "Round trip"}
-                  </small>
-                </div>
-                <ArrowUpRight size={16} />
-              </a>
-            </div>
-          ))}
+          {list.visible.map((f) => {
+            const saved = rows?.find(
+              (w) =>
+                w.item.id === outbound.id + "~" + f.id &&
+                preferences(w.trip) === preferences(trip) &&
+                (w.trip.min_stops ?? 0) === trip.minStops &&
+                (w.trip.max_stops ?? null) === trip.maxStops,
+            );
+            const label = saved
+              ? "Stop watching round trip"
+              : "Watch round trip";
+            return (
+              <div
+                key={f.id}
+                className="returnOption"
+                style={{ "--carrier": accent(f.code) }}
+              >
+                <Pick flight={f} list={list} />
+                <a href={f.itinerary} target="_blank" rel="noreferrer">
+                  <FlightInfo flight={f} />
+                  <div className="right">
+                    <strong>${f.price}</strong>
+                    <small>
+                      {target >= f.price ? "Target met" : "Round trip"}
+                    </small>
+                  </div>
+                  <ArrowUpRight size={16} />
+                </a>
+                <button
+                  className="pairWatch"
+                  aria-pressed={!!saved}
+                  disabled={!rows || busy}
+                  aria-label={label + " " + f.numbers.join(" / ")}
+                  title={label}
+                  onClick={() => toggle(f, saved)}
+                >
+                  {saved ? <EyeOff size={17} /> : <Eye size={17} />}
+                </button>
+              </div>
+            );
+          })}
         </div>
       )}
     </>
