@@ -1,0 +1,104 @@
+from datetime import date
+from uuid import uuid4
+from time import monotonic
+from collections import OrderedDict
+from threading import Lock
+import re
+
+from . import flights, watches
+
+from types import SimpleNamespace
+
+import airportsdata
+from flask import Blueprint, request, current_app
+
+import track
+
+recent = OrderedDict()
+cache_lock = Lock()
+api = Blueprint("api", __name__)
+airports = airportsdata.load("IATA")
+
+
+@api.get("/airports")
+def directory():
+    return [[code, a["city"], a["name"], a["country"]] for code, a in airports.items()]
+
+
+@api.post("/search")
+def search():
+    data = request.get_json()
+    if not isinstance(data, dict):
+        return {"error": "Invalid search."}, 400
+    origin, dest = data.get("origin"), data.get("destination")
+    if not all(isinstance(code, str) and code in airports for code in (origin, dest)) or origin == dest:
+        return {"error": "Choose two different airports."}, 400
+    try:
+        depart = date.fromisoformat(data["depart"])
+        back = date.fromisoformat(data["back"]) if data.get("back") else None
+        if depart < date.today() or (back and back < depart):
+            raise ValueError
+    except (KeyError, TypeError, ValueError):
+        return {"error": "Check your travel dates."}, 400
+
+    codes = data.get("airlines", [])
+    if not isinstance(codes, list) or len(codes)>20 or not all(
+            isinstance(code,str) and re.fullmatch("[A-Z0-9]{2}", code) for code in codes):
+        return {"error": "Invalid airline filter."}, 400
+    args = SimpleNamespace(origin=origin, destination=dest, depart=depart, back=back,
+                           airline=sorted(set(codes)) or None, nonstop=data.get("nonstop") is True,
+                           standard=data.get("standard") is True)
+    query, key, url = track.prepare(args)
+    try:
+        options, market = flights.fetch(query, args)
+    except Exception:
+        current_app.logger.exception("Google Flights lookup failed")
+        return {"error": "Couldn’t load fares. Try Google Flights directly.", "url": url}, 502
+    if not options:
+        return {"error": "No matching fares returned.", "url": url}
+    lowest = {}
+    for item in options:
+        lowest.setdefault(item["airline"], item["price"])
+    track.save(key, lowest)
+    token = uuid4().hex
+    with cache_lock:
+        recent[token] = (monotonic(), args, options, market)
+        if len(recent)>32:
+            recent.popitem(last=False)
+    return dict(url=url, fares=options, market=market, token=token,
+                domestic=airports[origin]["country"]==airports[dest]["country"]=="US",
+                us=airports[origin]["country"]=="US")
+
+
+@api.get("/history")
+def history():
+    return track.history()
+
+
+@api.get("/watches")
+def listing():
+    return watches.listing()
+
+
+@api.post("/watches")
+def watch():
+    data = request.get_json()
+    if not isinstance(data,dict) or not isinstance(data.get("token"), str):
+        return {"error":"Invalid search."},400
+    with cache_lock:
+        cached = recent.get(data["token"])
+    if not cached or monotonic()-cached[0]>1800:
+        return {"error":"Please refresh this search before watching."},409
+    _, args, options, market = cached
+    item = next((f for f in options if f["id"]==data.get("flight")), None)
+    target = data.get("target")
+    if not item or (target is not None and (type(target)!=int or not 0<target<10000000)):
+        return {"error":"Invalid flight or target."},400
+    watches.add(args, item, target, market)
+    return {"ok":True}
+
+
+@api.delete("/watches/<int:key>")
+def stop(key):
+    watches.remove(key)
+    return {"ok":True}

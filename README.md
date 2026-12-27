@@ -1,2 +1,68 @@
-# flight-price-tracker
+# Flight price tracker
 
+Check Google Flights locally for one adult in economy, in USD. Each run makes
+one search through [fast-flights](https://github.com/AWeirdDev/flights).
+No API key, subscription, proxy service or cloud account is required.
+
+## Run with Python 3.12 and Node 24
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+npm --prefix frontend ci
+npm --prefix frontend run build
+.venv/bin/python app.py
+```
+
+Open [the local tracker](http://127.0.0.1:5050). Type a city, airport name or code and select a suggestion. For a round trip, choose the departure and return in order. Search flights saves results to the same history as the CLI. Keep the terminal open while using the app. Press Ctrl+C to stop it.
+
+For subsequent launches, run only `.venv/bin/python app.py`. Flask serves the built React interface and the API on the same port. ## Watching flights
+
+Select airlines or leave them unchecked for all. The web search reads both outbound result groups and lists distinct itineraries. The optional basic economy exclusion requests Google's filter. It cannot confirm included seat selection or refunds.
+
+Click **Watch** on an outbound option. The Python server checks saved flights every six hours while running, including after restarting when overdue. Keep the computer awake and connected for regular checks. The browser can close. Watches match segment numbers, dates and airports. An estimated round-trip total can change with the return options. Stop watching deletes that watch and its samples.
+
+The chart for a watch uses successful observations in order. Missing results are flagged. Route charts use Google’s daily price series when available. Timing guidance uses [Google’s 2025 study](https://blog.google/products-and-platforms/products/search/holiday-travel-trends-2025/) for U.S.-origin round trips of 4–16 days. Neither series predicts the next price change.
+
+## Development
+
+With Flask running, use `npm --prefix frontend run dev` in another terminal for Vite live reload. Open the URL printed by Vite. It proxies /api to Flask. Rebuild after frontend changes to update port 5050.
+
+- `frontend/src` contains the React form, airport suggestions and DayPicker calendar.
+- `backend/api.py` exposes GET /api/airports, POST /api/search and GET /api/history.
+- `track.py` handles Google Flights and local SQLite storage for both clients.
+
+## Command line
+
+```sh
+.venv/bin/python track.py DEN LAX 2027-02-12 --return-date 2027-02-16 --nonstop --airline UA --airline AA --airline DL --airline WN --target 250
+```
+
+Replace the example airports and dates. Omit --return-date for one way,
+--nonstop to include connections, or all --airline flags to include any carrier.
+UA is United, AA American, DL Delta and WN Southwest.
+
+Run the same command again to compare each airline's lowest returned fare
+with its last observation. Changing the target preserves the comparison.
+Target matches are flagged in the results. No background job is installed.
+To automate, schedule the command with absolute paths on your own computer.
+Keep checks infrequent and respect site terms and rate limits.
+
+View recent history from the project directory with SQLite.
+
+```sh
+sqlite3 -header -column fares.sqlite3 'SELECT * FROM fares ORDER BY rowid DESC LIMIT 30'
+```
+
+## Limits
+
+The unofficial parser reads a subset of Google Flights results. Missing airlines
+or fares can reflect incomplete results, a blocked request or a site change.
+Round-trip prices are displayed estimates associated with outbound options.
+Confirm the return flight, fare class, baggage fees and final price using the
+printed search link before booking. Failed or empty searches add no history.
+
+For automatic email alerts on significant changes, turn on
+[Google Flights price tracking](https://support.google.com/travel/answer/6235879).
+
+Run offline tests with `.venv/bin/python -m unittest`.

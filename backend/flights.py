@@ -1,0 +1,70 @@
+"""Adapter for the two outbound groups in Google Flights' embedded data."""
+import json
+from .links import itinerary
+from datetime import date, datetime, timezone
+from statistics import median
+
+from fast_flights.fetcher import fetch_flights_html
+from selectolax.lexbor import LexborHTMLParser
+
+
+def clock(parts):
+    hour, minute = (parts + [0, 0])[:2]
+    return f"{hour or 0:02}:{minute or 0:02}"
+
+
+def option(row, args):
+    flight = row[0]
+    legs = flight[2]
+    first, last = legs[0], legs[-1]
+    amount = row[1][0][1]
+    if (not isinstance(amount, int) or amount <= 0 or first[3] != args.origin
+            or last[6] != args.destination or date(*first[20]) != args.depart
+            or (args.nonstop and len(legs) > 1)
+            or (args.airline and flight[0] not in args.airline)):
+        return None
+    numbers = [f"{leg[22][0]} {leg[22][1]}" for leg in legs]
+    key = "|".join(f"{leg[3]}-{leg[6]}-{date(*leg[20])}-{number}"
+                   for leg, number in zip(legs, numbers))
+    return dict(id=key, airline=" + ".join(flight[1]), code=flight[0], price=amount,
+                numbers=numbers, leave=clock(first[8]), arrive=clock(last[10]),
+                days=(date(*last[21]) - args.depart).days, via=[leg[6] for leg in legs[:-1]])
+
+
+def insights(payload, args):
+    # This series is route-level, never a history for an individual flight.
+    try:
+        points = payload[5][10][0]
+        daily = {datetime.fromtimestamp(t / 1000, timezone.utc).date(): price
+                 for t, price in points if isinstance(price, int) and price > 0}
+    except (IndexError, TypeError, ValueError, OverflowError, OSError):
+        return None
+    if len(daily) < 2:
+        return None
+    dates = sorted(daily)
+    prices = [daily[d] for d in dates]
+    low = min(prices)
+    return dict(prices=prices, start=dates[0].isoformat(), end=dates[-1].isoformat(),
+                low=low, median=median(prices),
+                lead=(args.depart - dates[prices.index(low)]).days,
+                trend=median(prices[-7:])-median(prices[-14:-7]) if len(prices)>=14 else None)
+
+
+def fetch(query, args):
+    html = fetch_flights_html(query)
+    script = LexborHTMLParser(html).css_first(r"script.ds\:1")
+    if not script:
+        raise ValueError("Missing flights data")
+    data = script.text().split("data:", 1)[1].rsplit(",", 1)[0]
+    payload = json.loads(data.removesuffix("errorHasStatus: true").rstrip(","))
+    found = {}
+    for group in payload[2:4]:
+        for row in (group and group[0]) or []:
+            try:
+                item = option(row, args)
+            except (TypeError, IndexError, ValueError, KeyError):
+                continue
+            if item and (item["id"] not in found or item["price"] < found[item["id"]]["price"]):
+                item["itinerary"] = itinerary(query, row[0][2])
+                found[item["id"]] = item
+    return sorted(found.values(), key=lambda f: f["price"]), insights(payload, args)
