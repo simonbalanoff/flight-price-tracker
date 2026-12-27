@@ -369,19 +369,6 @@ a {
   flex: 1;
   padding-right: 0;
 }
-.insight,
-.watch {
-  padding: 22px;
-  margin-top: 18px;
-}
-.insight {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 28px;
-}
-.insight > div {
-  flex: 1 1 270px;
-}
 .chart {
   display: block;
   max-width: 360px;
@@ -599,15 +586,6 @@ summary {
   font-size: 14px;
   gap: 7px;
 }
-.trendButton {
-  background: white;
-  border: 1px solid #d6dfed;
-}
-.trendButton[aria-expanded="true"],
-.trendButton:hover {
-  background: #e6efff;
-  color: #164eaf;
-}
 .watchButton {
   background: #1766dc;
   color: white;
@@ -703,5 +681,223 @@ dialog .watchButton {
   }
   dialog {
     padding: 16px;
+  }
+}
+.resultTabs {
+  display: flex;
+  gap: 24px;
+  border-bottom: 1px solid #d8e1ec;
+  margin: 0 0 16px;
+}
+.resultTabs button {
+  color: #596c84;
+  font-size: 15px;
+  border-radius: 0;
+  padding: 9px 3px 11px;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.resultTabs button:hover,
+.resultTabs [aria-selected="true"] {
+  color: #155cc9;
+}
+.resultTabs [aria-selected="true"] {
+  border-color: currentColor;
+}
+.resultTabs span {
+  background: #e7ecf4;
+  border-radius: 10px;
+  font-size: 12px;
+  padding: 1px 7px;
+}
+.resultTabs [aria-selected="true"] span {
+  background: #dfebfe;
+}
+.historyPanel,
+.currentFare,
+.bookingWindow,
+.noHistory {
+  padding: 18px 22px;
+  margin: 12px 0;
+}
+.historyHead,
+.currentFare,
+.plotDates,
+.metrics,
+.bookingWindow,
+.plot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.currentFare b {
+  font-size: 18px;
+}
+.watchStats .chart {
+  margin: 3px 0 0;
+  height: 29px;
+  width: 100%;
+}
+.metrics {
+  margin: 18px 0;
+  justify-content: flex-start;
+  gap: 0;
+}
+.metrics > div {
+  padding-right: 34px;
+}
+.metrics > div + div {
+  border-left: 1px solid #dce3ed;
+  padding-left: 34px;
+}
+.metrics strong {
+  display: block;
+  letter-spacing: -0.5px;
+  font-size: 23px;
+}
+.metrics small {
+  margin: 0;
+}
+.plot {
+  align-items: stretch;
+}
+.plotBody {
+  flex: 1;
+  min-width: 0;
+}
+.plotArea,
+.plotAxis {
+  height: 155px;
+  position: relative;
+}
+.plotAxis,
+.plotDates {
+  color: #64758c;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.plotAxis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 4px 0;
+}
+.plotAxis span:only-child {
+  margin: auto;
+}
+.plotArea svg,
+.plotArea input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+.plotArea input {
+  opacity: 0;
+  cursor: crosshair;
+}
+.plotArea:focus-within {
+  outline: 2px solid #b9d4fe;
+  outline-offset: 4px;
+}
+.point,
+.plotHint {
+  position: absolute;
+  pointer-events: none;
+}
+.point {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #1766dc;
+  border: 2px solid white;
+  transform: translate(-50%, -50%);
+}
+.plotHint {
+  color: white;
+  background: #152e50;
+  border-radius: 7px;
+  padding: 6px 9px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.plotDates {
+  margin-top: 6px;
+}
+.historyNote {
+  border-top: 1px solid #e7edf6;
+  padding-top: 12px;
+  margin-top: 14px;
+}
+.bookingWindow {
+  align-items: flex-start;
+  justify-content: flex-start;
+}
+.bookingWindow svg {
+  flex: none;
+  color: #1766dc;
+}
+.bookingWindow a {
+  font-size: 12px;
+  margin-top: 6px;
+}
+@media (max-width: 560px) {
+  .resultTabs {
+    justify-content: center;
+    gap: 0;
+  }
+  .resultTabs button {
+    flex: 1;
+  }
+  .historyHead,
+  .currentFare {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .historyPanel,
+  .currentFare,
+  .bookingWindow,
+  .noHistory {
+    padding: 14px;
+  }
+  .metrics > div {
+    flex: 1;
+    padding: 0;
+  }
+  .metrics > div + div {
+    padding-left: 10px;
+  }
+  .metrics strong {
+    font-size: 19px;
+  }
+  .plotArea,
+  .plotAxis {
+    height: 130px;
+  }
+  .watchStats {
+    width: 100%;
+  }
+  .caption {
+    font-size: 13px;
+  }
+  .resultsHeading {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 4px 8px;
+  }
+  .resultsHeading > div:first-child {
+    display: contents;
+  }
+  .resultsHeading .caption {
+    grid-row: 2;
+    grid-column: 1/-1;
+  }
+  .actions button {
+    min-height: 36px;
+    font-size: 13px;
+    padding: 0 11px;
   }
 }

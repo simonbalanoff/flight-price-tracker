@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Eye, EyeOff, Check, X, ChartNoAxesCombined } from "lucide-react";
+import { Eye, EyeOff, Check, X } from "lucide-react";
 
 export function stopSummary({ minStops: min, maxStops: max }) {
   if (max === 0) return "Nonstop";
@@ -31,7 +31,7 @@ export function searchUrl(w) {
   return "/results?" + q;
 }
 
-function sameSearch(w, r, names) {
+export function sameSearch(w, r, names) {
   const t = w.trip,
     stops = savedStops(t);
   return (
@@ -53,8 +53,6 @@ export function SearchActions({
   refresh,
   selected,
   onSelect,
-  trends,
-  onTrends,
 }) {
   const dialog = useRef(null);
   const [names, setNames] = useState([]);
@@ -103,14 +101,6 @@ export function SearchActions({
   return (
     <>
       <div className="actions">
-        <button
-          className="trendButton"
-          aria-expanded={trends}
-          onClick={onTrends}
-        >
-          <ChartNoAxesCombined size={17} />
-          Trends
-        </button>
         <button className="watchButton" disabled={!rows} onClick={open}>
           {saved ? <Check size={17} /> : <Eye size={17} />}
           {saved ? "Watching" : "Watch search"}

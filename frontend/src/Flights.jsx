@@ -1,9 +1,11 @@
 import { useState } from "react";
+import { ResultTabs, RouteHistory, BookingWindow } from "./Trends";
 import { EyeOff } from "lucide-react";
 import { airlineLink } from "./links";
 
 import {
   SearchActions,
+  sameSearch,
   stopSummary,
   savedStops,
   searchUrl,
@@ -62,31 +64,6 @@ function Chart({ prices }) {
     </svg>
   );
 }
-function Market({ market }) {
-  if (!market) return null;
-  const { prices, start, end, low, lead, trend, median } = market;
-  return (
-    <div>
-      <b>Route prices · {prices.length} observations</b>
-      <small>
-        {start} – {end} · Across available flights and fares
-      </small>
-      <Chart prices={prices} />
-      <div>
-        Median ${median} · Low ${low} at {lead} days before departure
-      </div>
-      {trend !== null && (
-        <small>
-          Latest 7 observations vs. previous 7 · median{" "}
-          {trend === 0
-            ? "unchanged"
-            : (trend > 0 ? "up" : "down") + " $" + Math.abs(trend)}
-        </small>
-      )}
-    </div>
-  );
-}
-
 function todayISO() {
   const d = new Date();
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000)
@@ -94,48 +71,11 @@ function todayISO() {
     .slice(0, 10);
 }
 function Timing({ result: r }) {
-  const length = (Date.parse(r.back) - Date.parse(r.depart)) / 86400000;
-  const fits = r.depart >= todayISO() && r.us && length >= 4 && length <= 16;
-  if (!fits && !r.market)
-    return <small>No comparable route history available.</small>;
-  const today = new Date();
-  const days = Math.round(
-    (Date.parse(r.depart) -
-      Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())) /
-      86400000,
-  );
   return (
-    <div className="card insight">
-      <Market market={r.market} />
-      {fits && (
-        <div>
-          <b>{days} days until departure</b>
-          <small>
-            {days < (r.domestic ? 23 : 49)
-              ? "Past the historical low-price window"
-              : r.domestic && days > 51
-                ? "Before the historical low-price window"
-                : "In the historical low-price window"}
-          </small>
-          <p>
-            {r.domestic
-              ? "U.S. domestic averages were lowest 23–51 days out, with a low at 39 days."
-              : "International averages from the U.S. were lowest 49 or more days out."}
-          </p>
-          <small>
-            Broad historical averages for 4–16 day round trips. Individual fares
-            can move differently.
-          </small>
-          <a
-            href="https://blog.google/products-and-platforms/products/search/holiday-travel-trends-2025/"
-            target="_blank"
-            rel="noreferrer"
-          >
-            Google Flights study · 2021–2025
-          </a>
-        </div>
-      )}
-    </div>
+    <>
+      <RouteHistory market={r.market} />
+      <BookingWindow result={r} />
+    </>
   );
 }
 
@@ -182,7 +122,20 @@ export function Results({ result: r, refresh, rows }) {
     new URLSearchParams(location.search).getAll("show"),
   );
   const [target, setTarget] = useState(r.target);
-  const [trends, setTrends] = useState(false);
+  const [tab, setTab] = useState(() =>
+    new URLSearchParams(location.search).get("tab") === "trends"
+      ? "trends"
+      : "flights",
+  );
+  function changeTab(next) {
+    const url = new URL(location.href);
+    if (next === "trends") url.searchParams.set("tab", next);
+    else url.searchParams.delete("tab");
+    history.replaceState(null, "", url);
+    setTab(next);
+  }
+  const saved = rows?.find((w) => sameSearch(w, r, selected));
+
   function select(names, budget = target) {
     const url = new URL(location.href);
     url.searchParams.delete("show");
@@ -215,54 +168,99 @@ export function Results({ result: r, refresh, rows }) {
           refresh={refresh}
           selected={selected}
           onSelect={select}
-          trends={trends}
-          onTrends={() => setTrends(!trends)}
         />
       </div>
       {!rows && <small>Watchlist unavailable. Refresh to try again.</small>}
-      {trends && <Timing result={r} />}
-      <div className="choices airlineFilters">
-        <button aria-pressed={!selected.length} onClick={() => select([])}>
-          All
-        </button>
-        {[...new Set(r.fares.map((f) => f.airline))].map((name) => (
-          <button
-            key={name}
-            style={{
-              "--carrier": accent(r.fares.find((f) => f.airline === name).code),
-            }}
-            aria-pressed={selected.includes(name)}
-            onClick={() =>
-              select(
-                selected.includes(name)
-                  ? selected.filter((x) => x !== name)
-                  : [...selected, name],
-              )
-            }
-          >
-            {name}
+      <ResultTabs active={tab} onChange={changeTab} count={options.length} />
+      <div
+        role="tabpanel"
+        id="flights-panel"
+        aria-labelledby="flights-tab"
+        hidden={tab !== "flights"}
+      >
+        <div className="choices airlineFilters">
+          <button aria-pressed={!selected.length} onClick={() => select([])}>
+            All
           </button>
-        ))}
+          {[...new Set(r.fares.map((f) => f.airline))].map((name) => (
+            <button
+              key={name}
+              style={{
+                "--carrier": accent(
+                  r.fares.find((f) => f.airline === name).code,
+                ),
+              }}
+              aria-pressed={selected.includes(name)}
+              onClick={() =>
+                select(
+                  selected.includes(name)
+                    ? selected.filter((x) => x !== name)
+                    : [...selected, name],
+                )
+              }
+            >
+              {name}
+            </button>
+          ))}
+        </div>
+        <small className="resultCount">
+          Local times ·{" "}
+          {r.back
+            ? "Estimated round-trip total, return not fixed"
+            : "One-way fares"}
+        </small>
+        {!options.length && (
+          <p>
+            No current fares for {selected.join(", ")}. Select All to see other
+            airlines.
+          </p>
+        )}
+        <div className="card">
+          {options.map((f) => (
+            <div className="option" key={f.id}>
+              <Flight item={f} target={target} trip={r} />
+            </div>
+          ))}
+        </div>
       </div>
-      <small className="resultCount">
-        {options.length} outbound {options.length === 1 ? "option" : "options"}{" "}
-        · Local times ·{" "}
-        {r.back
-          ? "Estimated round-trip total, return not fixed"
-          : "One-way fares"}
-      </small>
-      {!options.length && (
-        <p>
-          No current fares for {selected.join(", ")}. Select All to see other
-          airlines.
-        </p>
-      )}
-      <div className="card">
-        {options.map((f) => (
-          <div className="option" key={f.id}>
-            <Flight item={f} target={target} trip={r} />
-          </div>
-        ))}
+      <div
+        role="tabpanel"
+        id="trends-panel"
+        aria-labelledby="trends-tab"
+        hidden={tab !== "trends"}
+      >
+        {tab === "trends" && (
+          <>
+            <div className="card currentFare">
+              <div>
+                <b>
+                  {options.length
+                    ? "$" + options[0].price + " lowest now"
+                    : "No matching fares"}
+                </b>
+                <small>
+                  {selected.join(", ") || "All airlines"} · {stopSummary(r)}{" "}
+                  {target > 0 &&
+                    options.length > 0 &&
+                    (options[0].price <= target
+                      ? " · Within budget"
+                      : " · Over budget")}
+                </small>
+              </div>
+              {saved && (
+                <div className="watchStats">
+                  <small>
+                    {saved.prices.length} saved{" "}
+                    {saved.prices.length === 1 ? "check" : "checks"} · Low $
+                    {Math.min(...saved.prices)}
+                  </small>
+                  <Chart prices={saved.prices} />
+                </div>
+              )}
+            </div>
+            <Timing result={r} />
+          </>
+        )}
       </div>
     </section>
   );
