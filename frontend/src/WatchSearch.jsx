@@ -26,6 +26,8 @@ export function searchUrl(w) {
     depart: t.depart,
   });
   for (const key of Object.keys(flags)) if (t[key]) q.set(key, "1");
+  for (const key of ["adults", "children", "cabin"])
+    if (t[key]) q.set(key, t[key]);
   if (t.airline?.length) q.set("codes", t.airline.join(","));
   if (t.back) q.set("back", t.back);
   if (w.target) q.set("target", w.target);

@@ -9,7 +9,7 @@ from itertools import groupby
 from types import SimpleNamespace
 
 import track
-from . import flights, filters
+from . import flights, filters, alerts
 
 INTERVAL = 6 * 3600
 lock = threading.Lock()
@@ -24,6 +24,8 @@ def connect():
             details TEXT, market TEXT, checked INTEGER, status TEXT, UNIQUE(trip, flight));
         CREATE TABLE IF NOT EXISTS observations(
             watch INTEGER REFERENCES watches(id) ON DELETE CASCADE, stamp INTEGER, price INTEGER);
+        CREATE TABLE IF NOT EXISTS alerts(id INTEGER PRIMARY KEY, enabled INTEGER, percent INTEGER);
+        CREATE INDEX IF NOT EXISTS by_watch ON observations(watch);
         PRAGMA foreign_keys = ON;
     """)
     return db
@@ -104,8 +106,11 @@ def search_group(row):
 
 def check_due():
     with lock, closing(connect()) as db:
-        due = db.execute("SELECT * FROM watches WHERE checked<=? ORDER BY trip",
-                         (time.time() - INTERVAL,)).fetchall()
+        # Skip archived rows and recheck interrupted lookups sooner than valid results.
+        now = time.time()
+        due = db.execute("""SELECT * FROM watches WHERE json_extract(trip,'$.depart') >= ?
+                            AND (checked<=? OR (status='failed' AND checked<=?)) ORDER BY trip""",
+                         (date.today().isoformat(), now - INTERVAL, now - 3600)).fetchall()
         for trip, group in groupby(sorted(due, key=search_group), search_group):
             args = unpack(trip)
             if args.depart < date.today():
@@ -143,8 +148,16 @@ def check_due():
                 else:
                     item = items.get(row["flight"])
                 with db:
-                    if db.execute("SELECT 1 FROM watches WHERE id=?", (row["id"],)).fetchone():
-                        observe(db, row["id"], item, market, "ok" if item else item_status)
+                    current = db.execute("SELECT * FROM watches WHERE id=?", (row["id"],)).fetchone()
+                    if not current:
+                        continue
+                    prefs = alerts.settings(db)
+                    observe(db, row["id"], item, market, "ok" if item else item_status)
+                if item and prefs["enabled"]:
+                    previous = json.loads(current["details"])["price"]
+                    body = alerts.message(previous, item["price"], current["target"], prefs["percent"])
+                    if body:
+                        alerts.notify(f"{args.origin} → {args.destination} · {args.depart}", body)
 
 
 def run():

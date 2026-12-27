@@ -5,7 +5,8 @@ from collections import OrderedDict
 from threading import Lock
 import re
 
-from . import flights, watches, filters
+from . import flights, watches, filters, alerts, cache
+from contextlib import closing
 
 from types import SimpleNamespace
 
@@ -55,29 +56,46 @@ def search():
                            airline=sorted(set(codes)) or None, nonstop=maximum == 0,
                            min_stops=minimum, max_stops=maximum,
                            standard=data.get("standard") is True)
+    adults, children = data.get("adults", 1), data.get("children", 0)
+    cabin = data.get("cabin", "economy")
+    if (type(adults) is not int or type(children) is not int or adults < 1 or children < 0
+            or adults + children > 9 or cabin not in ("economy", "premium-economy", "business", "first")):
+        return {"error": "Choose a cabin and up to nine travelers including an adult."}, 400
+    if adults != 1:
+        args.adults = adults
+    if children:
+        args.children = children
+    if cabin != "economy":
+        args.cabin = cabin
     for flag in ("carry", "checked", "through"):
         if data.get(flag) is True:
             setattr(args, flag, True)
     query, key, url = track.prepare(args)
     try:
-        options, market = flights.fetch(query, args)
+        if data.get("cache") is True:
+            options, market, age = cache.lookup(key, query, args, data.get("fresh") is True,
+                                               data.get("preview") is True)
+        else:
+            options, market = flights.fetch(query, args)
+            age = None
     except Exception:
         current_app.logger.exception("Google Flights lookup failed")
         return {"error": "Couldn’t load fares. Try Google Flights directly.", "url": url}, 502
     if not options:
-        return {"error": "No matching fares returned.", "url": url}
+        return {"error": "No fares returned for these dates and stops. Try nearby dates or widen your search.", "url": url}
     if data.get("preview") is True:
         return {"fares": options}
     lowest = {}
     for item in options:
         lowest.setdefault(item["airline"], item["price"])
-    track.save(key, lowest)
+    if age is None:
+        track.save(key, lowest)
     token = uuid4().hex
     with cache_lock:
         recent[token] = (monotonic(), args, options, market)
         if len(recent)>32:
             recent.popitem(last=False)
-    return dict(url=url, fares=options, market=market, token=token,
+    return dict(url=url, cachedSeconds=age, fares=options, market=market, token=token,
                 domestic=airports[origin]["country"]==airports[dest]["country"]=="US",
                 us=airports[origin]["country"]=="US")
 
@@ -174,20 +192,36 @@ def return_options():
     return {"returns": returns}, 200, {"Cache-Control": "no-store"}
 
 
-@api.post("/booking")
-def booking_link():
-    from . import booking
-    selection, error = selected_flight()
-    if error:
-        return selection, error
-    args, item = selection
-    direct = None
-    if not args.back:
-        try:
-            direct = booking.resolve(item)
-        except Exception:
-            # Do not log transient airline URLs or prevent the normal booking link.
-            current_app.logger.warning("Booking lookup unavailable")
-    return {"direct": direct if booking.united_destination(direct) else None}, 200, {
-        "Cache-Control": "no-store"
-    }
+@api.route("/alerts", methods=["GET", "POST"])
+def alert_settings():
+    with closing(watches.connect()) as db, db:
+        if request.method == "POST":
+            data = request.get_json()
+            if not isinstance(data, dict):
+                return {"error": "Invalid settings."}, 400
+            enabled, percent = data.get("enabled"), data.get("percent")
+            if (type(enabled) is not bool or type(percent) is not int or not 0 <= percent <= 100
+                    or (enabled and not alerts.AVAILABLE)):
+                return {"error": "Check your notification preferences."}, 400
+            db.execute("INSERT OR REPLACE INTO alerts VALUES (1,?,?)", (enabled, percent))
+        return alerts.settings(db)
+
+
+@api.get("/nearby/<code>")
+def nearby(code):
+    from math import asin, cos, radians, sin, sqrt
+
+    if code not in airports:
+        return {"error": "Unknown airport."}, 400
+    center = airports[code]
+    lat = radians(center["lat"])
+    choices = []
+    for key, a in airports.items():
+        if key == code or abs(center["lat"] - a["lat"]) > 1.5:
+            continue
+        other = radians(a["lat"])
+        h = sin((lat-other)/2)**2 + cos(lat)*cos(other)*sin(radians(center["lon"]-a["lon"])/2)**2
+        miles = round(7918 * asin(sqrt(min(1, h))))
+        if miles <= 100:
+            choices.append(dict(code=key, name=a["name"], miles=miles))
+    return sorted(choices, key=lambda a: a["miles"])

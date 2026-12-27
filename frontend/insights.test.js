@@ -25,3 +25,44 @@ test("Alert only on drops or crossing a target with current data", () => {
   for (const p of [null, 150, 170]) assert.equal(alertText(row, p), "");
   assert.equal(alertText({ ...row, status: "missing" }, 200), "");
 });
+
+import {
+  movement,
+  nextCheck,
+  shift,
+  preferences,
+  queryFields,
+} from "./src/insights.js";
+test("Apply percentage thresholds but preserve target alerts", () => {
+  const row = { status: "ok", item: { price: 180 } };
+  assert.equal(alertText(row, 200, 11), "");
+  assert.match(alertText(row, 200, 10), /Down/);
+  assert.match(alertText({ ...row, target: 185 }, 200, 20), /Target/);
+});
+test("Only issue supported trend signals", () => {
+  assert.equal(nextCheck([100, 101], 100), null);
+  assert.equal(movement([200], 180), "");
+  const history = Array.from({ length: 12 }, (_, i) => 200 + i);
+  assert.equal(nextCheck(history, 205).direction, "rose");
+  assert.match(movement(history, 212), /moderate trend confidence/);
+  assert.match(
+    movement([200, 130, 260, 200, 180], 240),
+    /low trend confidence/,
+  );
+});
+test("Flexible dates preserve trip settings across month boundaries", () => {
+  assert.equal(shift("2028-02-28", 1), "2028-02-29");
+  assert.equal(shift("2027-12-31", 1), "2028-01-01");
+  const trip = {
+    adults: 2,
+    children: 1,
+    cabin: "business",
+    checked: true,
+    airlines: ["AA"],
+    token: "private",
+  };
+  const preview = queryFields(trip);
+  assert.equal(preferences(preview), preferences(trip));
+  assert.equal(preview.token, undefined);
+  assert.notEqual(preferences(preview), preferences({ ...trip, children: 2 }));
+});

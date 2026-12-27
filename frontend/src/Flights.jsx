@@ -1,3 +1,4 @@
+import { Explore, Comparison } from "./Explore";
 import { Advice, Nearby } from "./FareTools";
 import { preferences } from "./insights";
 import Controls, { useList, FlightInfo, Pick, accent } from "./Controls";
@@ -156,7 +157,10 @@ export function Results({ result: r, refresh, rows }) {
           )}
         </div>
         {r.depart && r.url && (
-          <Nearby trip={r} list={list} today={todayISO()} />
+          <>
+            <Nearby trip={r} list={list} today={todayISO()} />
+            <Explore trip={r} list={list} today={todayISO()} />
+          </>
         )}
       </section>
     );
@@ -181,6 +185,25 @@ export function Results({ result: r, refresh, rows }) {
           onSelect={select}
         />
       </div>
+      <div className="fresh">
+        <small>
+          {r.cachedSeconds != null
+            ? "Cached · " +
+              Math.floor(r.cachedSeconds / 60) +
+              " min old at load"
+            : "Fresh lookup"}{" "}
+          · Coverage varies by airline.
+        </small>
+        <button
+          onClick={() => {
+            const url = new URL(location.href);
+            url.searchParams.set("fresh", "1");
+            location.assign(url);
+          }}
+        >
+          Refresh fares
+        </button>
+      </div>
       {!rows && <small>Watchlist unavailable. Refresh to try again.</small>}
       <ResultTabs active={tab} onChange={changeTab} count={options.length} />
       <div
@@ -190,7 +213,9 @@ export function Results({ result: r, refresh, rows }) {
         hidden={tab !== "flights"}
       >
         <Nearby trip={r} list={list} today={todayISO()} />
+        <Explore trip={r} list={list} today={todayISO()} />
         <Controls list={list} target={target} />
+        <Comparison list={list} />
         {!options.length ? (
           <div className="card emptyState">
             <b>No matching flights</b>
@@ -285,7 +310,7 @@ export function Watchlist({ rows, refresh, airports, alerts }) {
     "Price drops": (w) => w.status === "ok" && w.item.price < w.prices.at(-2),
     "Target met": (w) => w.status === "ok" && w.item.price <= w.target,
     "Needs attention": (w) => ["missing", "failed"].includes(w.status),
-    Ended: (w) => w.status === "ended",
+    Archived: (w) => w.status === "ended",
   };
   const visible = rows
     ?.filter(groups[focus])
@@ -355,7 +380,7 @@ export function Watchlist({ rows, refresh, airports, alerts }) {
                 <p>
                   {
                     {
-                      ended: "Tracking ended",
+                      ended: "Archived after departure",
                       missing: "No matching fares in latest results",
                       failed: "Latest check failed",
                     }[w.status]

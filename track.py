@@ -6,7 +6,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from urllib.parse import urlencode
 
-from fast_flights import FlightQuery, create_query, get_flights
+from fast_flights import FlightQuery, Passengers, create_query, get_flights
 
 
 def stop_limits(args):
@@ -32,6 +32,9 @@ def make_query(args):
         if maximum is not None and maximum <= 2:
             leg.max_stops = maximum
     return create_query(flights=legs, trip="round-trip" if args.back else "one-way",
+                        passengers=Passengers(adults=getattr(args, "adults", 1),
+                                              children=getattr(args, "children", 0)),
+                        seat=getattr(args, "cabin", "economy"),
                         currency="USD", language="en-US",
                         carry_on_bags=int(getattr(args, "carry", False)),
                         checked_bags=int(getattr(args, "checked", False)),
@@ -104,6 +107,9 @@ def prepare(args):
     for flag in ("carry", "checked", "through"):
         if getattr(args, flag, False):
             search += " " + flag
+    for field, default in (("adults", 1), ("children", 0), ("cabin", "economy")):
+        if getattr(args, field, default) != default:
+            search += f" {field}={getattr(args, field)}"
     return query, search, "https://www.google.com/travel/flights?" + urlencode(query.params())
 
 

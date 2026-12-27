@@ -1,3 +1,4 @@
+import { Comparison } from "./Explore";
 import { createPortal } from "react-dom";
 import Controls, { useList, FlightInfo, Pick, accent } from "./Controls";
 import { useState, useRef } from "react";
@@ -169,6 +170,7 @@ function Returns({ fares, target, parent, rows, refresh, trip, outbound }) {
       </small>
       {error && <p role="alert">{error}</p>}
       <Controls list={list} target={target} compact />
+      <Comparison list={list} />
       {list.visible.length === 0 ? (
         <p>No matching returns. Clear filters to see all options.</p>
       ) : (

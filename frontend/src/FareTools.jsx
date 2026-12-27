@@ -1,7 +1,14 @@
 import { useEffect, useState } from "react";
 import { Bell, CalendarDays } from "lucide-react";
 import { matches } from "./filters";
-import { advice, alertText, flags } from "./insights";
+import {
+  advice,
+  alertText,
+  flags,
+  queryFields,
+  shift,
+  movement,
+} from "./insights";
 
 export function Preferences({ trip }) {
   return (
@@ -48,12 +55,42 @@ export function Advice({ price, target, depart, history }) {
   return (
     <div className="advice">
       <b>{title}</b> {reason.join(" ")}
+      <small>{movement(history, price)}</small>
     </div>
   );
 }
 
 export function useAlerts(rows) {
   const [error, setError] = useState("");
+  const [prefs, setPrefs] = useState(null);
+  useEffect(() => {
+    fetch("/api/alerts")
+      .then((r) => r.json())
+      .then(setPrefs)
+      .catch(() => setError("Alert settings unavailable."));
+  }, []);
+  const [saving, setSaving] = useState(false);
+  async function save(changes) {
+    setSaving(true);
+    try {
+      const response = await fetch("/api/alerts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...prefs, ...changes }),
+      });
+      if (!response.ok) throw Error();
+      setPrefs(await response.json());
+      setError("");
+      if (changes.enabled) {
+        localStorage.setItem("fareAlerts", "off");
+        setEnabled(false);
+      }
+    } catch {
+      setError("Could not save alerts. Try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
   const [enabled, setEnabled] = useState(
     () => localStorage.getItem("fareAlerts") === "on",
   );
@@ -81,12 +118,22 @@ export function useAlerts(rows) {
     setEnabled(!enabled);
   }
   useEffect(() => {
-    if (!rows || !enabled || localStorage.getItem("fareAlerts") !== "on")
+    if (
+      !prefs ||
+      prefs.enabled ||
+      !rows ||
+      !enabled ||
+      localStorage.getItem("fareAlerts") !== "on"
+    )
       return;
     for (const w of rows) {
       if (w.status !== "ok") continue;
       const key = "alert-price-" + w.id;
-      const message = alertText(w, Number(localStorage.getItem(key)) || null);
+      const message = alertText(
+        w,
+        Number(localStorage.getItem(key)) || null,
+        prefs.percent,
+      );
       if (message) {
         try {
           const n = new Notification(
@@ -103,24 +150,57 @@ export function useAlerts(rows) {
       }
       localStorage.setItem(key, w.item.price);
     }
-  }, [rows, enabled]);
+  }, [rows, enabled, prefs]);
   return (
     <div className="alertControl">
-      <button onClick={toggle} aria-pressed={enabled}>
-        <Bell size={15} /> Price alerts {enabled ? "on" : "off"}
-      </button>
+      <div className="toolButtons">
+        {prefs?.available && (
+          <button
+            disabled={saving}
+            onClick={() => save({ enabled: !prefs.enabled })}
+            aria-pressed={prefs.enabled}
+          >
+            Mac alerts {prefs.enabled ? "on" : "off"}
+          </button>
+        )}
+        {!prefs?.enabled && (
+          <button onClick={toggle} aria-pressed={enabled}>
+            <Bell size={15} /> Price alerts {enabled ? "on" : "off"}
+          </button>
+        )}
+        {prefs && (
+          <label>
+            Drop ≥{" "}
+            <input
+              type="number"
+              min="0"
+              max="100"
+              key={prefs.percent}
+              defaultValue={prefs.percent}
+              onBlur={(e) => {
+                if (e.target.value !== "" && e.target.validity.valid)
+                  save({ percent: Number(e.target.value) });
+                else e.target.value = prefs.percent;
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.target.blur();
+              }}
+            />
+            %
+          </label>
+        )}
+      </div>
       <small>
-        {error || "Drops and target crossings · Keep a tracker tab open."}
+        {error ||
+          (prefs?.enabled
+            ? "Mac alerts work while the server runs. Allow Script Editor notifications."
+            : "Browser alerts need an open tab.")}{" "}
+        Target crossings always qualify.
       </small>
     </div>
   );
 }
 
-function shift(iso, offset) {
-  const date = new Date(iso + "T00:00:00Z");
-  date.setUTCDate(date.getUTCDate() + offset);
-  return date.toISOString().slice(0, 10);
-}
 export function Nearby({ trip, list, today }) {
   const [prices, setPrices] = useState({});
   const [busy, setBusy] = useState(false);
@@ -137,30 +217,12 @@ export function Nearby({ trip, list, today }) {
       if (dates.depart === trip.depart) continue;
       let fares = null;
       try {
-        const {
-          origin,
-          destination,
-          airlines,
-          minStops,
-          maxStops,
-          standard,
-          carry,
-          checked,
-          through,
-        } = trip;
         const response = await fetch("/api/search", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            origin,
-            destination,
-            airlines,
-            minStops,
-            maxStops,
-            standard,
-            carry,
-            checked,
-            through,
+            ...queryFields(trip),
+            cache: true,
             ...dates,
             preview: true,
           }),

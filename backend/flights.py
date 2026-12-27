@@ -5,7 +5,7 @@ from .links import itinerary, selected_legs
 from types import SimpleNamespace
 from urllib.parse import parse_qsl, urlsplit
 from fast_flights.querying import Query
-from track import accepts_stops
+from track import accepts_stops, make_query
 from datetime import date, datetime, timedelta, timezone
 from statistics import median
 
@@ -73,7 +73,28 @@ class ReturnQuery(Query):
         return self.selection
 
 
-def fetch(query, args, *, outbound=None):
+def fetch(query, args, *, outbound=None, recover=True):
+    options, market = _lookup(query, args, outbound)
+    if outbound or not recover or not args.airline or len(args.airline) < 2:
+        return options, market
+    # A combined query can omit an explicitly requested carrier. Try one narrower
+    # query without replacing usable results or multiplying requests per airline.
+    missing = sorted(set(args.airline) - {f["code"] for f in options})
+    if missing and options:
+        narrower = SimpleNamespace(**{**vars(args), "airline": missing})
+        try:
+            extra, _ = _lookup(make_query(narrower), narrower, None)
+        except Exception:
+            return options, market
+        by_id = {f["id"]: f for f in options}
+        for f in extra:
+            if f["id"] not in by_id or f["price"] < by_id[f["id"]]["price"]:
+                by_id[f["id"]] = f
+        options = sorted(by_id.values(), key=lambda f: f["price"])
+    return options, market
+
+
+def _lookup(query, args, outbound):
     criteria = args
     request = query
     if outbound:

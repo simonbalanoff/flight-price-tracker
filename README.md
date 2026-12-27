@@ -1,6 +1,6 @@
 # Flight price tracker
 
-Check Google Flights locally for one adult in economy, in USD. Searches use [fast-flights](https://github.com/AWeirdDev/flights).
+Check Google Flights locally in USD for up to nine travelers. Searches use [fast-flights](https://github.com/AWeirdDev/flights).
 No API key, subscription, proxy service or cloud account is required.
 
 ## Run with Python 3.12 and Node 24
@@ -17,15 +17,24 @@ Open [the local tracker](http://127.0.0.1:5050). Type a city, airport name or co
 
 For subsequent launches, run only `.venv/bin/python app.py`. Flask serves the built React interface and the API on the same port.
 
+Choose adults, children and a cabin on the web form. At least one adult is required. Prices and targets apply to the whole party. Recent searches stay in this browser until cleared or displaced by six newer searches. Use the sun or moon in the header to switch themes.
+
 ## Filtering and comparing
+
+Successful outbound web results are cached in memory for five minutes. **Refresh fares** requests a new quote. Cached results and previews do not write additional history. Scheduled checks bypass the cache. If some explicitly requested airlines are missing, a full search can make one extra lookup for those carriers.
+
+- **Month** scans one date at a time on request. Round trips keep the same length. Stop at any time and resume remaining dates. Two consecutive errors pause the scan.
+- **Airports** lets you select alternatives within 100 miles of either endpoint. Distances are straight-line estimates and some airports have no scheduled flights.
+- **Fare details** compares quotes for matching flight numbers with and without a bag request. Availability and prices can change between requests. Seat selection and refund rules still need airline confirmation.
+- Bookmark two or more options to open **Compare** and see the flights side by side.
 
 Open **Fare preferences & airlines** to request estimated bag fees, exclude basic economy or avoid self-transfers. Enter airline codes such as UA or AA to query those carriers directly through Google Flights if broad results are incomplete. Confirm bag fees, seat selection and refunds with the airline.
 
-**Compare nearby dates** checks up to two days either side, shifting both dates together for round trips. The four extra searches run one at a time and previews stay out of history. Change filters to recompare without refetching. Select a date to run a fresh search. Temporary connection failures get one retry.
+**Compare nearby dates** checks up to two days either side, shifting both dates together for round trips. The four extra searches run one at a time and previews stay out of history. Change filters to recompare without refetching. Select a date to open its results. Temporary connection failures get one retry.
 
 Web searches start with all airlines and economy tiers. Combine airlines, a USD price range, elapsed travel time, local departure and arrival windows, same-day arrival, exact stops, connection airport and maximum time per layover. A time window ending earlier than it starts spans midnight. Flight durations include connections. Filters narrow the returned options within your original stop limits.
 
-Use the sort menu and arrow to change the order. Bookmark flights and select **Shortlist** to compare them in any order. Shortlists are temporary. The results URL remembers outbound filters, sorting and the current tab. Reopening it checks current fares. App links require access to a running instance.
+Use the sort menu and arrow to change the order. Bookmark flights and select **Shortlist** to compare them in any order. Shortlists are temporary. The results URL remembers outbound filters, sorting and the current tab. Reopening it uses the same cache policy. App links require access to a running instance.
 
 Returns inherit the airlines, price range and sorting. Set return timing and connection filters separately. Prices in the return picker cover both directions.
 
@@ -35,11 +44,13 @@ Use **Flights** to narrow the list and **Trends** to compare the current matchin
 
 Choose **Watch search** from either tab. Confirm your route, dates and stop range, select all airlines or a subset of those returned, and optionally set a target price. Watches use the outbound filters. A maximum price filter excludes more expensive offers. A target price keeps those observations and flags deals. The app flags prices at or below the target. Different airline selections create separate watches. Reopen the same selection to update the price target or stop watching. Stopping deletes that watch and its samples. Existing individual-flight watches keep tracking their original flights.
 
-The Python server checks saved searches every six hours while running, including after restarting when overdue. Keep the computer awake and connected for regular checks. The browser can close. Stop limits apply to the outbound and the return picker. Whole-search watches track starting prices. Under **Choose return**, use the eye beside a return to watch that exact combination at its combined price. This uses the search target and requires an additional return lookup for each distinct outbound during a check. Missing flights or failed requests preserve the last confirmed price.
+The Python server normally checks saved searches every six hours while running, including after restarting when overdue. Keep the computer awake and connected for regular checks. The browser can close. Stop limits apply to the outbound and the return picker. Whole-search watches track starting prices. Under **Choose return**, use the eye beside a return to watch that exact combination at its combined price. This uses the search target and requires an additional return lookup for each distinct outbound during a check. Missing flights or failed requests preserve the last confirmed price.
 
-**Watching** groups active watches, price drops, target matches, checks needing attention and ended trips. Switch on **Price alerts** and grant permission in a supported desktop browser. Keep one tab open for timely alerts. The browser compares the latest successful fare against the last price it saw and sends a notification on drops or target crossings. Background tabs can be delayed. Alerts use local browser storage and require no account.
+**Watching** groups active watches, price drops, target matches and checks needing attention. Expired watches move to **Archived** automatically and retain their history. Failed requests are retried after one hour. A successful search with no matching fares stays on the regular six-hour schedule.
 
-Booking suggestions compare the current price with the median of at least five previous successful watch checks. A target match or a price at least 10% below the median suggests considering booking. At least 10% above the median with more than three weeks left suggests waiting. These rules are heuristics. Closely spaced checks can reflect the same fare.
+**Mac alerts** use local macOS notifications through osascript while the Python server is running. They work with the browser closed. Allow Script Editor notifications in macOS if prompted. Alternatively, enable **Price alerts** in a supported desktop browser and keep a tab open. Both options are opt-in. Set **Drop ≥** to a whole percentage and leave the field to save. Zero includes any drop. Crossing a target always qualifies. Mac alerts compare consecutive successful checks. Browser alerts compare prices seen by the browser.
+
+Booking suggestions compare the current price with the median of at least five previous successful watch checks. A target match or a price at least 10% below the median suggests considering booking. At least 10% above the median with more than three weeks left suggests waiting. After at least eight previous checks within 5% of today's price with a known next observation, the app reports a majority direction when available. If at least 65% rose, it suggests comparing now before suggesting a wait. Volatility is the standard deviation of percentage changes over up to 14 recent checks. Moderate trend confidence requires at least ten changes, at least 60% directional agreement and volatility below 5%. These labels describe historical consistency. They are heuristic and carry no guarantee about future prices. Closely spaced checks can reflect the same fare.
 
 The chart for a watch uses successful observations in order. Missing results are flagged. Route charts use Google’s daily price series when available. Timing guidance uses [Google’s 2025 study](https://blog.google/products-and-platforms/products/search/holiday-travel-trends-2025/) for U.S.-origin round trips of 4–16 days. Neither series predicts the next price change.
 

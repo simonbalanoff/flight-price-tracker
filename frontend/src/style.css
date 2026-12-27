@@ -1517,3 +1517,398 @@ button.pick:hover {
     padding: 6px;
   }
 }
+.travelers {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.75fr;
+  gap: 8px;
+}
+.travelers label,
+.alertControl label {
+  min-width: 0;
+  font-size: 13px;
+}
+.travelers select,
+.explorer select,
+.explorer input,
+.alertControl input {
+  background: white;
+  border: 1px solid #cad4e1;
+  border-radius: 8px;
+  font: inherit;
+  color: inherit;
+  padding: 8px;
+  max-width: 100%;
+}
+.travelers select {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+}
+.alertControl input {
+  width: 66px;
+}
+.fresh,
+.recent > div,
+.explore > .toolButtons,
+.explorer .toolButtons {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.fresh,
+.recent .fresh {
+  justify-content: space-between;
+}
+.fresh button,
+.comparison button,
+.explorer button,
+.alt {
+  color: #175dc1;
+  font-size: 13px;
+}
+.recent {
+  margin-top: 18px;
+}
+.recent a {
+  display: grid;
+  gap: 2px;
+  padding: 10px 14px;
+  margin: 0;
+  text-decoration: none;
+  font-size: 13px;
+  flex: 1 1 180px;
+}
+.nearby,
+.explore {
+  display: inline-block;
+  vertical-align: top;
+  max-width: 100%;
+  margin: 10px 6px 0 0;
+}
+.nearby:has(.dayStrip),
+.explore:has(.explorer) {
+  display: block;
+  margin-right: 0;
+}
+.nearby button {
+  min-height: 36px;
+}
+.explorer {
+  margin: 10px 0;
+  padding: 14px;
+  font-size: 13px;
+}
+.explorer select {
+  flex: 1 1 190px;
+  min-width: 0;
+}
+.explorer .toolButtons {
+  margin: 8px 0;
+}
+.explorer[aria-busy="true"],
+button:disabled {
+  opacity: 0.6;
+}
+.fareGrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  text-align: center;
+  gap: 4px;
+  margin-top: 10px;
+}
+.fareGrid a {
+  display: grid;
+  margin: 0;
+  gap: 2px;
+  text-decoration: none;
+  color: #365578;
+  background: #f4f7fb;
+  padding: 6px 0;
+  border-radius: 8px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.fareGrid a:not([href]) {
+  opacity: 0.5;
+}
+.fareGrid a:hover,
+.fareGrid [aria-current] {
+  outline: 2px solid #1766dc;
+}
+.fareGrid .cheap {
+  color: #006a43;
+  background: #d9f7eb;
+}
+.scrollTable {
+  overflow: auto;
+  max-height: 340px;
+  margin: 8px 0;
+}
+.scrollTable table {
+  font-size: 13px;
+  border-collapse: collapse;
+  width: 100%;
+  text-align: left;
+}
+.scrollTable th,
+.scrollTable td {
+  padding: 10px 14px;
+  white-space: nowrap;
+  border-bottom: 1px solid #e5ebf2;
+}
+.scrollTable th:first-child {
+  position: sticky;
+  left: 0;
+  background: white;
+}
+.skeleton {
+  height: 92px;
+  margin-top: 10px;
+  background: linear-gradient(100deg, #fff 25%, #edf3fa 50%, #fff 75%);
+  background-size: 200% 100%;
+  animation: loading 1.6s infinite;
+}
+@keyframes loading {
+  to {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}
+@media (max-width: 600px) {
+  .explorer {
+    padding: 9px;
+  }
+  .fareGrid {
+    gap: 3px;
+  }
+  .fareGrid a {
+    font-size: 10px;
+  }
+  .navLinks button {
+    padding: 6px 5px;
+  }
+  .brand {
+    font-size: 14px;
+  }
+  nav {
+    gap: 2px;
+  }
+  .controls {
+    gap: 12px;
+  }
+  .travelers select {
+    padding: 8px 2px;
+  }
+  .alertControl {
+    max-width: 100%;
+  }
+  .alertControl .toolButtons {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .scrollTable th,
+  .scrollTable td {
+    padding: 8px;
+  }
+}
+@media (max-width: 420px) {
+  .brand {
+    font-size: 0;
+    gap: 0;
+  }
+  .brand svg {
+    width: 23px;
+  }
+  .nearby,
+  .explore {
+    display: block;
+  }
+  .toolButtons button {
+    padding: 7px;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --rdp-accent-color: #91bcff;
+}
+[data-theme="dark"] body {
+  background: #101827;
+  color: #e2e9f5;
+}
+[data-theme="dark"]
+  :is(
+    header,
+    nav,
+    .card,
+    dialog,
+    .options,
+    .field,
+    input,
+    select,
+    .scrollTable th:first-child,
+    .watchGroups button,
+    .dayStrip a,
+    .filterFields,
+    .toolButtons button,
+    .sorter,
+    .alertControl input,
+    .travelers select,
+    .explorer select,
+    .explorer input,
+    .returnList a
+  ) {
+  background: #192538;
+  color: #e4edfa;
+  border-color: #374861;
+}
+[data-theme="dark"]
+  :is(
+    .tabs,
+    .tripRecap,
+    .advice,
+    .fareGrid a,
+    .best,
+    .watchMetrics,
+    .option:hover,
+    .returnOption:hover,
+    .skeleton,
+    .navLinks button:hover,
+    .toolButtons button:hover,
+    .choices button:hover,
+    .nearby button,
+    .pairWatch,
+    .options button:hover,
+    .options [aria-selected="true"]
+  ) {
+  background: #233551;
+  color: #e5efff;
+}
+[data-theme="dark"]
+  :is(
+    h1,
+    h2,
+    h3,
+    strong,
+    b,
+    label,
+    .brand,
+    .routeTitle,
+    .flightTimes,
+    .flightInfo,
+    .summary,
+    .caption,
+    .field,
+    .links,
+    .sorter select,
+    .navLinks button,
+    .resultTabs button,
+    .chooseReturn,
+    .dayStrip b,
+    .watchGroups b,
+    .watchMetrics b,
+    .rdp-root,
+    .rdp-day_button
+  ) {
+  color: #e5efff;
+}
+[data-theme="dark"]
+  :is(
+    small,
+    .flightTimes span,
+    .muted,
+    .historyNote,
+    .resultCount,
+    .caption,
+    .matchLine,
+    .rdp-weekday,
+    .flightInfo small,
+    .returnList small
+  ) {
+  color: #b8c8dc;
+}
+[data-theme="dark"]
+  :is(
+    a,
+    summary,
+    .carrier,
+    .comparison button,
+    .fresh button,
+    .links a,
+    .chooseReturn span,
+    .advice b,
+    .pick,
+    .choices button,
+    .tabs button,
+    .explorer button
+  ) {
+  color: #93c4ff;
+}
+[data-theme="dark"]
+  :is(
+    button[aria-pressed="true"],
+    button[aria-expanded="true"],
+    .rdp-selected .rdp-day_button,
+    .tabs button[aria-pressed="true"],
+    .dayStrip a[aria-current],
+    .fareGrid a[aria-current],
+    .option:has(.pick[aria-pressed="true"])
+  ) {
+  color: white;
+  background: #234e85;
+}
+[data-theme="dark"]
+  :is(
+    .fareGrid .cheap,
+    .fareGrid .cheap b,
+    .watchMetrics .saving,
+    .dayStrip .lowest b
+  ) {
+  color: #72ecc1;
+}
+[data-theme="dark"]
+  :is(.option, .line, .returnOption, .scrollTable td, .scrollTable th) {
+  border-color: #344660;
+}
+.fareGrid a,
+.dayStrip a {
+  width: 100%;
+  justify-items: center;
+}
+.dayStrip a {
+  width: auto;
+}
+.navLinks button[aria-label] svg {
+  display: block;
+}
+[data-theme="dark"]
+  :is(
+    .resultTabs span,
+    .navLinks span,
+    .resultTabs [aria-selected="true"] span,
+    .swap
+  ) {
+  background: #324e74;
+  color: #d9e8ff;
+}
+[data-theme="dark"] .resultTabs [aria-selected="true"] {
+  color: #93c4ff;
+}
+[data-theme="dark"] .flightList .option:has(.pick[aria-pressed="true"]),
+[data-theme="dark"] .returnOption:has(.pick[aria-pressed="true"]) {
+  background: #203955;
+}
+[data-theme="dark"] .rdp-root {
+  --rdp-range_middle-background-color: #234e85;
+  --rdp-accent-color: #609cff;
+}
+[data-theme="dark"] .rdp-selected .rdp-day_button {
+  background: transparent;
+}
+[data-theme="dark"] .option:hover {
+  background: #203955;
+}

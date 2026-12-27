@@ -1,4 +1,4 @@
-"""Public Google Flights itinerary links for one adult in economy.
+"""Public Google Flights itinerary links for selected flights.
 
 The ordinary search protobuf in fast-flights lacks selected legs and airport
 types. Keep this small booking-page encoder separate from fare searches.
@@ -56,7 +56,8 @@ def itinerary(query, legs, fare_token=None, *, outbound=None):
     data = integer(1, 28) + integer(2, 2) + direction(info.data[0], outbound or chosen)
     if not one_way:
         data += direction(info.data[1], chosen if complete else [])
-    data += integer(8, 1) + integer(9, info.seat) + integer(14, 1)
+    data += b"".join(integer(8, p) for p in info.passengers)
+    data += integer(9, info.seat) + integer(14, 1)
     if complete:
         data += message(16, integer(1, 2**64 - 1))
     data += integer(19, info.trip)

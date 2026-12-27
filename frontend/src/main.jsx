@@ -1,3 +1,4 @@
+import { Travelers, Recent, Theme, remember, Skeleton } from "./HomeTools";
 import { Preferences, useAlerts } from "./FareTools";
 import { flags } from "./insights";
 import { Results, Watchlist } from "./Flights";
@@ -42,6 +43,9 @@ const trip = {
   depart: iso(parseDay("depart")),
   back: iso(parseDay("back")),
   target: Number(params.get("target")) || 0,
+  adults: Number(params.get("adults") || 1),
+  children: Number(params.get("children") || 0),
+  cabin: params.get("cabin") || "economy",
   airlines: [
     ...new Set(
       (params.get("codes") || "").toUpperCase().split(/[, ]+/).filter(Boolean),
@@ -173,6 +177,9 @@ function App() {
             "nonstop",
             "tab",
             "codes",
+            "adults",
+            "children",
+            "cabin",
             ...Object.keys(flags),
           ].includes(key)
         )
@@ -189,9 +196,19 @@ function App() {
         const response = await fetch("/api/search", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(trip),
+          signal: AbortSignal.timeout(30000),
+          body: JSON.stringify({
+            ...trip,
+            cache: true,
+            fresh: params.has("fresh"),
+          }),
         });
         const data = await response.json();
+        if (params.has("fresh")) {
+          params.delete("fresh");
+          history.replaceState(null, "", "/results?" + params);
+        }
+        if (data.fares) remember(trip);
         setResult({
           ...trip,
           ...data,
@@ -201,7 +218,8 @@ function App() {
         });
       } catch {
         setResult({
-          error: "Search failed. Check the local server and try again.",
+          error:
+            "Search timed out or failed. Check the local server and try again.",
         });
       } finally {
         setBusy(false);
@@ -218,6 +236,7 @@ function App() {
             Flight Tracker
           </a>
           <div className="navLinks">
+            <Theme />
             <button aria-pressed={!watching} onClick={() => setWatching(false)}>
               <Search size={15} />
               {resultsPage ? "Results" : "Search"}
@@ -304,6 +323,7 @@ function App() {
                       </label>
                       <StopRange />
                     </div>
+                    <Travelers trip={trip} />
                     <Preferences trip={trip} />
                     <div className="summary" aria-live="polite">
                       <CalendarDays size={18} />
@@ -332,6 +352,7 @@ function App() {
                   </button>
                 </fieldset>
               </form>
+              <Recent />
               {result.error && <p role="alert">{result.error}</p>}
             </>
           )}
@@ -341,7 +362,7 @@ function App() {
                 <a href={"/" + location.search}>← Back to search</a>
               </div>
               {busy ? (
-                <p role="status">Checking fares…</p>
+                <Skeleton />
               ) : (
                 <Results rows={rows} refresh={refresh} result={result} />
               )}
