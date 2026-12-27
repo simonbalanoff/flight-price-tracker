@@ -66,6 +66,6 @@ def fetch(query, args):
             except (TypeError, IndexError, ValueError, KeyError):
                 continue
             if item and (item["id"] not in found or item["price"] < found[item["id"]]["price"]):
-                item["itinerary"] = itinerary(query, row[0][2])
+                item["itinerary"] = itinerary(query, row[0][2], row[1][1] if len(row[1]) > 1 else None)
                 found[item["id"]] = item
     return sorted(found.values(), key=lambda f: f["price"]), insights(payload, args)
