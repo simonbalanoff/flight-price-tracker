@@ -9,6 +9,18 @@ from urllib.parse import urlencode
 from fast_flights import FlightQuery, create_query, get_flights
 
 
+def stop_limits(args):
+    # Older saved watches and the CLI use the nonstop flag.
+    if getattr(args, "nonstop", False):
+        return 0, 0
+    return getattr(args, "min_stops", 0), getattr(args, "max_stops", None)
+
+
+def accepts_stops(args, count):
+    minimum, maximum = stop_limits(args)
+    return count >= minimum and (maximum is None or count <= maximum)
+
+
 def make_query(args):
     outbound = FlightQuery(args.depart.isoformat(), args.origin, args.destination)
     legs = [outbound]
@@ -16,8 +28,9 @@ def make_query(args):
         legs.append(FlightQuery(args.back.isoformat(), args.destination, args.origin))
     for leg in legs:
         leg.airlines = args.airline
-        if args.nonstop:
-            leg.max_stops = 0
+        _, maximum = stop_limits(args)
+        if maximum is not None and maximum <= 2:
+            leg.max_stops = maximum
     return create_query(flights=legs, trip="round-trip" if args.back else "one-way",
                         currency="USD", language="en-US",
                         exclude_basic_economy=getattr(args, "standard", False))
@@ -32,7 +45,7 @@ def lowest(results, args):
         if (first.from_airport.code != args.origin or last.to_airport.code != args.destination
                 or date(*first.departure.date) != args.depart):
             continue
-        if args.nonstop and len(result.flights) != 1:
+        if not accepts_stops(args, len(result.flights) - 1):
             continue
         if args.airline and result.type not in args.airline:
             continue
@@ -77,8 +90,12 @@ def record(db, search, fares):
 
 def prepare(args):
     query = make_query(args)
-    search = f"{args.origin}-{args.destination} {args.depart} {args.back or 'one-way'} " + (
-        "nonstop" if args.nonstop else "any-stops") + " " + ",".join(args.airline or ["all"])
+    minimum, maximum = stop_limits(args)
+    stops = f"stops-{minimum}-{maximum if maximum is not None else 'any'}"
+    if minimum == 0 and maximum in (0, None):
+        stops = "nonstop" if maximum == 0 else "any-stops"
+    search = (f"{args.origin}-{args.destination} {args.depart} {args.back or 'one-way'} "
+              f"{stops} " + ",".join(args.airline or ["all"]))
     if getattr(args, "standard", False):
         search += " standard"
     return query, search, "https://www.google.com/travel/flights?" + urlencode(query.params())

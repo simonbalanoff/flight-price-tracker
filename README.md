@@ -18,9 +18,11 @@ Open [the local tracker](http://127.0.0.1:5050). Type a city, airport name or co
 
 For subsequent launches, run only `.venv/bin/python app.py`. Flask serves the built React interface and the API on the same port. ## Watching flights
 
-Select airlines or leave them unchecked for all. The web search reads both outbound result groups and lists distinct itineraries. The optional basic economy exclusion requests Google's filter. It cannot confirm included seat selection or refunds.
+Web searches include all airlines and economy tiers by default. Filter by airline on the results page. The URL stores the search and selected airline. Reopening it checks current fares. Use **Copy Google Flights link** to share the underlying route and dates with someone without a local tracker. App links require access to a running instance.
 
-Click **Watch** on an outbound option. The Python server checks saved flights every six hours while running, including after restarting when overdue. Keep the computer awake and connected for regular checks. The browser can close. Watches match segment numbers, dates and airports. An estimated round-trip total can change with the return options. Stop watching deletes that watch and its samples.
+Airline search links request the route and dates on supported sites and use a browser text fragment for the first flight number. Airlines may reset the search or require manual selection. Google itinerary links encode the selected outbound segments. Confirm fares and seat rules before booking.
+
+Click the eye icon on an outbound option. The Python server checks saved flights every six hours while running, including after restarting when overdue. Keep the computer awake and connected for regular checks. The browser can close. Watches match segment numbers, dates and airports. An estimated round-trip total can change with the return options. Click the icon again to stop watching. This deletes that watch and its samples.
 
 The chart for a watch uses successful observations in order. Missing results are flagged. Route charts use Google’s daily price series when available. Timing guidance uses [Google’s 2025 study](https://blog.google/products-and-platforms/products/search/holiday-travel-trends-2025/) for U.S.-origin round trips of 4–16 days. Neither series predicts the next price change.
 

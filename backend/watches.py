@@ -47,16 +47,23 @@ def observe(db, key, item, market, status):
         db.execute("INSERT INTO observations VALUES (?,?,?)", (key, now, item["price"]))
 
 
-def add(args, item, target, market):
+def best_match(options, airlines):
+    return min((f for f in options if not airlines or f["airline"] in airlines),
+               key=lambda f: f["price"], default=None)
+
+
+def add(args, item, target, market, *, search=False):
+    # Flight IDs begin with an airport code. Reserve '*' for a whole search.
+    flight = "*" if search else item["id"]
     trip = json.dumps(vars(args), default=str, sort_keys=True)
     with closing(connect()) as db, db:
         cursor = db.execute("INSERT OR IGNORE INTO watches(trip,flight,target) VALUES (?,?,?)",
-                            (trip, item["id"], target))
+                            (trip, flight, target))
         if cursor.rowcount:
             observe(db, cursor.lastrowid, item, market, "ok")
         else:
             db.execute("UPDATE watches SET target=? WHERE trip=? AND flight=?",
-                       (target, trip, item["id"]))
+                       (target, trip, flight))
 
 
 def listing():
@@ -67,6 +74,7 @@ def listing():
             samples = db.execute("SELECT stamp,price FROM observations WHERE watch=? ORDER BY rowid",
                                  (row["id"],)).fetchall()
             result.append(dict(id=row["id"], trip=json.loads(row["trip"]),
+                               search=row["flight"] == "*",
                                item=json.loads(row["details"]), target=row["target"],
                                market=json.loads(row["market"] or "null"),
                                url=track.prepare(args)[2], checked=row["checked"],
@@ -97,7 +105,10 @@ def check_due():
                 items, market, status = {}, None, "failed"
             with db:
                 for row in group:
-                    item = items.get(row["flight"])
+                    if row["flight"] == "*":
+                        item = best_match(items.values(), args.watch_airlines)
+                    else:
+                        item = items.get(row["flight"])
                     if db.execute("SELECT 1 FROM watches WHERE id=?", (row["id"],)).fetchone():
                         observe(db, row["id"], item, market, "ok" if item else status)
 

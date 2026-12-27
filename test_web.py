@@ -50,3 +50,44 @@ class WebTests(unittest.TestCase):
             self.assertEqual(changed["prices"], [180, 155])
             self.client.delete(f"/api/watches/{missing['id']}")
             self.assertEqual(len(watches.listing()), 1)
+
+    @patch("backend.flights.fetch", return_value=([], None))
+    def test_stop_range(self, fetch):
+        for bounds in [dict(minStops=2, maxStops=1), dict(minStops=-1), dict(maxStops=True)]:
+            response = self.client.post("/api/search", json=self.trip | bounds)
+            self.assertEqual(response.status_code, 400)
+        fetch.assert_not_called()
+        self.client.post("/api/search", json=dict(self.trip, minStops=1, maxStops=2))
+        query, args = fetch.call_args.args
+        self.assertEqual(query.flight_data[0].max_stops, 2)
+        from track import accepts_stops
+        self.assertEqual([accepts_stops(args, n) for n in range(4)], [False, True, True, False])
+
+    @patch("backend.flights.fetch")
+    def test_search_watch_changes_flights_and_respects_airlines(self, fetch):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from backend import watches
+
+        aa = dict(id="AA1", price=160, airline="American")
+        ua = dict(id="UA1", price=195, airline="United")
+        with TemporaryDirectory() as folder, patch("track.DATABASE", Path(folder) / "test.db"):
+            fetch.return_value = ([aa, ua], None)
+            result = self.client.post("/api/search", json=dict(self.trip, minStops=1, maxStops=2)).json
+            body = dict(token=result["token"], target=180)
+            for names in ([], ["United"], ["United"]):
+                response = self.client.post("/api/watches", json=dict(body, airlines=names))
+                self.assertEqual(response.status_code, 200)
+            self.assertEqual(self.client.post("/api/watches", json=dict(body, airlines=["Unknown"])).status_code, 400)
+            fetch.return_value = ([aa, dict(ua, id="UA2", price=170)], None)
+            with patch.object(watches, "INTERVAL", 0):
+                watches.check_due()
+                united, all_airlines = watches.listing()
+                self.assertTrue(united["search"])
+                self.assertEqual(united["trip"]["min_stops"], 1)
+                self.assertEqual(united["prices"], [195, 170])
+                self.assertEqual(united["item"]["id"], "UA2")
+                self.assertEqual(all_airlines["prices"], [160, 160])
+                fetch.return_value = ([aa], None)
+                watches.check_due()
+                self.assertEqual(watches.listing()[0]["status"], "missing")

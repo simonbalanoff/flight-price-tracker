@@ -1,4 +1,4 @@
-import { Copy, Filters, Results, Watchlist } from "./Flights";
+import { Results, Watchlist } from "./Flights";
 import { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { DayPicker } from "react-day-picker";
@@ -40,10 +40,58 @@ const trip = {
   depart: iso(parseDay("depart")),
   back: iso(parseDay("back")),
   target: Number(params.get("target")) || 0,
-  airlines: params.getAll("airlines"),
-  standard: params.has("standard"),
-  nonstop: params.has("nonstop"),
+  airlines: [],
+  standard: false,
+  minStops: Number(params.get("minStops") || 0),
+  maxStops: params.has("maxStops")
+    ? Number(params.get("maxStops"))
+    : params.has("nonstop")
+      ? 0
+      : null,
 };
+
+function StopRange() {
+  const [min, setMin] = useState(trip.minStops);
+  const [max, setMax] = useState(trip.maxStops ?? "");
+  const options = [0, 1, 2, 3].map((n) => (
+    <option key={n} value={n}>
+      {n}
+    </option>
+  ));
+  return (
+    <>
+      <label>
+        Min stops
+        <select
+          name="minStops"
+          value={min}
+          onChange={(e) => {
+            const next = Number(e.target.value);
+            setMin(next);
+            if (max !== "" && next > max) setMax(next);
+          }}
+        >
+          {options}
+        </select>
+      </label>
+      <label>
+        Max stops
+        <select
+          name="maxStops"
+          value={max}
+          onChange={(e) => {
+            const next = e.target.value === "" ? "" : Number(e.target.value);
+            setMax(next);
+            if (next !== "" && next < min) setMin(next);
+          }}
+        >
+          <option value="">Any</option>
+          {options}
+        </select>
+      </label>
+    </>
+  );
+}
 
 function App() {
   const [watching, setWatching] = useState(false);
@@ -115,7 +163,13 @@ function App() {
           body: JSON.stringify(trip),
         });
         const data = await response.json();
-        setResult({ ...trip, ...data });
+        setResult({
+          ...trip,
+          ...data,
+          dateLabel: [display(parseDay("depart")), display(parseDay("back"))]
+            .filter(Boolean)
+            .join(" – "),
+        });
       } catch {
         setResult({
           error: "Search failed. Check the local server and try again.",
@@ -129,29 +183,27 @@ function App() {
   return (
     <>
       <header>
-        <nav>
-          <b>
-            <Plane size={23} />
+        <nav aria-label="Main">
+          <a className="brand" href="/">
+            <Plane size={19} />
             Flight Tracker
-          </b>
-          <button
-            onClick={() => {
-              if (!watching) refresh();
-              setWatching(!watching);
-            }}
-          >
-            {watching ? (
-              <>
-                <Search />
-                {resultsPage ? "Results" : "Search"}
-              </>
-            ) : (
-              <>
-                <Eye />
-                Watching {rows?.length || ""}
-              </>
-            )}
-          </button>
+          </a>
+          <div className="navLinks">
+            <button aria-pressed={!watching} onClick={() => setWatching(false)}>
+              <Search size={15} />
+              {resultsPage ? "Results" : "Search"}
+            </button>
+            <button
+              aria-pressed={watching}
+              onClick={() => {
+                refresh();
+                setWatching(true);
+              }}
+            >
+              <Eye size={16} />
+              Watching {rows?.length > 0 && <span>{rows.length}</span>}
+            </button>
+          </div>
         </nav>
       </header>
       <main>
@@ -221,14 +273,7 @@ function App() {
                           />
                         </div>
                       </label>
-                      <label className="check">
-                        <input
-                          type="checkbox"
-                          name="nonstop"
-                          defaultChecked={trip.nonstop}
-                        />
-                        Nonstop only
-                      </label>
+                      <StopRange />
                     </div>
                     <div className="summary" aria-live="polite">
                       <CalendarDays size={18} />
@@ -248,10 +293,9 @@ function App() {
                       }}
                       startMonth={new Date()}
                       defaultMonth={dates.from}
-                      fixedWeeks
                     />
                   </div>
-                  <Filters trip={trip} />
+
                   <button className="primary">
                     <Search size={19} />
                     {busy ? "Checking fares…" : "Search flights"}
@@ -265,17 +309,6 @@ function App() {
             <>
               <div className="toolbar">
                 <a href={"/" + location.search}>← Back to search</a>
-                <Copy label="Copy app link" />
-              </div>
-              <h1 className="routeTitle">
-                {trip.origin} {trip.back ? "↔" : "→"} {trip.destination}
-              </h1>
-              <div className="caption">
-                {display(parseDay("depart"))}
-                {trip.back && " – " + display(parseDay("back"))} ·{" "}
-                {trip.nonstop ? "Nonstop" : "Any stops"}
-                {trip.standard && " · No basic economy"}
-                {trip.target > 0 && " · Target $" + trip.target}
               </div>
               {busy ? (
                 <p role="status">Checking fares…</p>

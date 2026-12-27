@@ -1,27 +1,13 @@
 import { useState } from "react";
-import { Eye, EyeOff, Link2 } from "lucide-react";
+import { EyeOff } from "lucide-react";
 import { airlineLink } from "./links";
 
-export function Copy({ text, label }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <button
-      className="copy"
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(text || location.href);
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1800);
-        } catch {
-          window.prompt("Copy this link", text || location.href);
-        }
-      }}
-    >
-      <Link2 size={16} />
-      {copied ? "Copied" : label}
-    </button>
-  );
-}
+import {
+  SearchActions,
+  stopSummary,
+  savedStops,
+  searchUrl,
+} from "./WatchSearch";
 
 const colors = {
   UA: "#174cb0",
@@ -38,37 +24,6 @@ function accent(code) {
     "hsl(" +
       ([...String(code)].reduce((v, c) => v * 37 + c.charCodeAt(0), 0) % 360) +
       " 55% 33%)"
-  );
-}
-
-const carriers = { UA: "United", AA: "American", DL: "Delta", WN: "Southwest" };
-export function Filters({ trip }) {
-  return (
-    <div className="filters">
-      <div className="choices">
-        <b>Airlines</b>
-        {Object.entries(carriers).map(([code, name]) => (
-          <label key={code} style={{ color: accent(code) }}>
-            <input
-              type="checkbox"
-              name="airlines"
-              defaultChecked={trip.airlines.includes(code)}
-              value={code}
-            />
-            {name}
-          </label>
-        ))}
-      </div>
-      <small>Leave unchecked for all airlines.</small>
-      <label>
-        <input type="checkbox" name="standard" defaultChecked={trip.standard} />{" "}
-        Exclude basic economy across airlines
-      </label>
-      <small>
-        Seat choice may still cost extra. Check seat and refund rules before
-        booking.
-      </small>
-    </div>
   );
 }
 
@@ -223,118 +178,92 @@ function Flight({ item: f, target, trip }) {
   );
 }
 export function Results({ result: r, refresh, rows }) {
-  const [selected, setSelected] = useState(
-    new URLSearchParams(location.search).get("show") || "",
+  const [selected, setSelected] = useState(() =>
+    new URLSearchParams(location.search).getAll("show"),
   );
-  function select(name) {
+  const [target, setTarget] = useState(r.target);
+  const [trends, setTrends] = useState(false);
+  function select(names, budget = target) {
     const url = new URL(location.href);
-    if (name) url.searchParams.set("show", name);
-    else url.searchParams.delete("show");
+    url.searchParams.delete("show");
+    for (const name of names) url.searchParams.append("show", name);
+    if (budget) url.searchParams.set("target", budget);
+    else url.searchParams.delete("target");
     history.replaceState(null, "", url);
-    setSelected(name);
+    setTarget(budget);
+    setSelected(names);
   }
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
-  async function toggle(f, existing) {
-    setPending(true);
-    try {
-      const response = existing
-        ? await fetch("/api/watches/" + existing.id, { method: "DELETE" })
-        : await fetch("/api/watches", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              flight: f.id,
-              token: r.token,
-              target: r.target || null,
-            }),
-          });
-      if (!response.ok) throw Error((await response.json()).error);
-      await refresh();
-      setError("");
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setPending(false);
-    }
-  }
-  const matches = rows?.filter(
-    ({ trip: t }) =>
-      t.depart === r.depart &&
-      (t.back || null) === (r.back || null) &&
-      t.standard === r.standard,
+  if (!r.fares) return <p role="alert">{r.error}</p>;
+  const options = r.fares.filter(
+    (f) => !selected.length || selected.includes(f.airline),
   );
-  const options = r.fares?.filter((f) => !selected || selected === f.airline);
   return (
-    <section aria-live="polite">
-      {r.error && <p>{r.error}</p>}
-      {r.url && (
-        <div className="toolbar">
-          <a target="_blank" rel="noreferrer" href={r.url}>
-            Google Flights ↗
-          </a>
-          <Copy text={r.url} label="Copy Google Flights link" />
+    <section>
+      <div className="resultsHeading">
+        <div>
+          <h1 className="routeTitle">
+            {r.origin} {r.back ? "↔" : "→"} {r.destination}
+          </h1>
+          <div className="caption">
+            {r.dateLabel} · {stopSummary(r)}
+            {target > 0 && " · Max $" + target}
+          </div>
         </div>
+        <SearchActions
+          result={{ ...r, target }}
+          rows={rows}
+          refresh={refresh}
+          selected={selected}
+          onSelect={select}
+          trends={trends}
+          onTrends={() => setTrends(!trends)}
+        />
+      </div>
+      {!rows && <small>Watchlist unavailable. Refresh to try again.</small>}
+      {trends && <Timing result={r} />}
+      <div className="choices airlineFilters">
+        <button aria-pressed={!selected.length} onClick={() => select([])}>
+          All
+        </button>
+        {[...new Set(r.fares.map((f) => f.airline))].map((name) => (
+          <button
+            key={name}
+            style={{
+              "--carrier": accent(r.fares.find((f) => f.airline === name).code),
+            }}
+            aria-pressed={selected.includes(name)}
+            onClick={() =>
+              select(
+                selected.includes(name)
+                  ? selected.filter((x) => x !== name)
+                  : [...selected, name],
+              )
+            }
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      <small className="resultCount">
+        {options.length} outbound {options.length === 1 ? "option" : "options"}{" "}
+        · Local times ·{" "}
+        {r.back
+          ? "Estimated round-trip total, return not fixed"
+          : "One-way fares"}
+      </small>
+      {!options.length && (
+        <p>
+          No current fares for {selected.join(", ")}. Select All to see other
+          airlines.
+        </p>
       )}
-      {options && (
-        <>
-          <details>
-            <summary>Route trends and booking timing</summary>
-            <Timing result={r} />
-          </details>
-          <h2 className="count">{options.length} outbound options</h2>
-          <small>
-            Local times ·{" "}
-            {r.back
-              ? "Estimated round-trip fares. The return flight is not fixed."
-              : "One-way fares."}{" "}
-            Google may omit flights.
-          </small>
-          <div className="choices">
-            {["", ...new Set(r.fares.map((f) => f.airline))].map((name) => (
-              <button
-                key={name}
-                style={
-                  name
-                    ? {
-                        "--carrier": accent(
-                          r.fares.find((f) => f.airline === name).code,
-                        ),
-                      }
-                    : {}
-                }
-                aria-pressed={selected === name}
-                onClick={() => select(name)}
-              >
-                {name || "All"}
-              </button>
-            ))}
+      <div className="card">
+        {options.map((f) => (
+          <div className="option" key={f.id}>
+            <Flight item={f} target={target} trip={r} />
           </div>
-          {error && <p>{error}</p>}
-          <div className="card">
-            {options.map((f) => {
-              const existing = matches?.find((w) => w.item.id === f.id);
-              const label =
-                (existing ? "Stop watching " : "Watch ") +
-                f.numbers.join(" / ");
-              return (
-                <div className="option" key={f.id}>
-                  <Flight item={f} target={r.target} trip={r} />
-                  <button
-                    title={label}
-                    aria-label={label}
-                    aria-pressed={!!existing}
-                    disabled={pending || !rows}
-                    onClick={() => toggle(f, existing)}
-                  >
-                    {existing ? <EyeOff size={19} /> : <Eye size={19} />}
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        </>
-      )}
+        ))}
+      </div>
     </section>
   );
 }
@@ -355,35 +284,35 @@ export function Watchlist({ rows, refresh, airports }) {
     <section>
       <h1>Watching</h1>
       <p>
-        Checks every 6 hours while the local server is running. Round trips
-        track the outbound with an estimated total.
+        Lowest matching fares · Checked every 6 hours while the server runs.
       </p>
       {error && <p>Could not stop tracking. Try again.</p>}
       {!rows
         ? "Watchlist unavailable."
         : !rows.length
-          ? "Select the eye beside a flight to start tracking."
+          ? "Select Watch search on a results page to track the lowest matching fare."
           : rows.map((w) => {
               const { trip: t, prices: p } = w,
                 delta = p.at(-1) - p[0];
               return (
                 <article className="card watch" key={w.id}>
                   <b>
-                    {t.origin} → {t.destination} · {t.depart}
+                    {t.origin} {t.back ? "↔" : "→"} {t.destination} · {t.depart}
                     {t.back ? " – " + t.back : ""}
                   </b>
                   <small>
-                    {t.standard
-                      ? "Basic economy excluded"
-                      : "All economy fares"}
-                    {w.target ? " · Target $" + w.target : ""}
+                    {w.search
+                      ? t.watch_airlines.join(", ") || "All airlines"
+                      : "Individual flight"}{" "}
+                    · {stopSummary(savedStops(t))}
+                    {w.target ? " · Max $" + w.target : " · Any price"}
                   </small>
                   {w.status !== "ok" && (
                     <p>
                       {
                         {
                           ended: "Tracking ended",
-                          missing: "Flight absent from latest results",
+                          missing: "No matching fares in latest results",
                           failed: "Latest check failed",
                         }[w.status]
                       }{" "}
@@ -429,9 +358,7 @@ export function Watchlist({ rows, refresh, airports }) {
                     </details>
                   )}
                   <div className="choices">
-                    <a href={w.url} target="_blank" rel="noreferrer">
-                      Google Flights ↗
-                    </a>
+                    <a href={searchUrl(w)}>View results →</a>
                     <button onClick={() => remove(w.id)}>
                       <EyeOff size={17} /> Stop watching
                     </button>

@@ -45,8 +45,14 @@ def search():
     if not isinstance(codes, list) or len(codes)>20 or not all(
             isinstance(code,str) and re.fullmatch("[A-Z0-9]{2}", code) for code in codes):
         return {"error": "Invalid airline filter."}, 400
+    minimum = data.get("minStops", 0)
+    maximum = data.get("maxStops", 0 if data.get("nonstop") is True else None)
+    if (type(minimum) is not int or minimum not in range(4)
+            or (maximum is not None and (type(maximum) is not int or not minimum <= maximum <= 3))):
+        return {"error": "Choose a valid minimum and maximum number of stops."}, 400
     args = SimpleNamespace(origin=origin, destination=dest, depart=depart, back=back,
-                           airline=sorted(set(codes)) or None, nonstop=data.get("nonstop") is True,
+                           airline=sorted(set(codes)) or None, nonstop=maximum == 0,
+                           min_stops=minimum, max_stops=maximum,
                            standard=data.get("standard") is True)
     query, key, url = track.prepare(args)
     try:
@@ -90,11 +96,20 @@ def watch():
     if not cached or monotonic()-cached[0]>1800:
         return {"error":"Please refresh this search before watching."},409
     _, args, options, market = cached
-    item = next((f for f in options if f["id"]==data.get("flight")), None)
+    search = "flight" not in data
+    if search:
+        names = data.get("airlines", [])
+        available = {f["airline"] for f in options}
+        if not isinstance(names, list) or not all(isinstance(n, str) and n in available for n in names):
+            return {"error": "Choose airlines from these results."}, 400
+        args = SimpleNamespace(**vars(args), watch_airlines=sorted(set(names)))
+        item = watches.best_match(options, args.watch_airlines)
+    else:
+        item = next((f for f in options if f["id"] == data["flight"]), None)
     target = data.get("target")
     if not item or (target is not None and (type(target)!=int or not 0<target<10000000)):
         return {"error":"Invalid flight or target."},400
-    watches.add(args, item, target, market)
+    watches.add(args, item, target, market, search=search)
     return {"ok":True}
 
 

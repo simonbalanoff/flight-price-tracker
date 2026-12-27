@@ -1,6 +1,7 @@
 """Adapter for the two outbound groups in Google Flights' embedded data."""
 import json
 from .links import itinerary
+from track import accepts_stops
 from datetime import date, datetime, timezone
 from statistics import median
 
@@ -20,7 +21,7 @@ def option(row, args):
     amount = row[1][0][1]
     if (not isinstance(amount, int) or amount <= 0 or first[3] != args.origin
             or last[6] != args.destination or date(*first[20]) != args.depart
-            or (args.nonstop and len(legs) > 1)
+            or not accepts_stops(args, len(legs) - 1)
             or (args.airline and flight[0] not in args.airline)):
         return None
     numbers = [f"{leg[22][0]} {leg[22][1]}" for leg in legs]
