@@ -73,6 +73,10 @@ export function useAlerts(rows) {
         return;
       }
     }
+    if (!enabled) {
+      for (const w of rows || [])
+        localStorage.setItem("alert-price-" + w.id, w.item.price);
+    }
     localStorage.setItem("fareAlerts", enabled ? "off" : "on");
     setEnabled(!enabled);
   }
@@ -127,6 +131,7 @@ export function Nearby({ trip, list, today }) {
     }))
     .filter((d) => d.depart >= today);
   async function load() {
+    setPrices({});
     setBusy(true);
     for (const dates of days) {
       if (dates.depart === trip.depart) continue;
@@ -171,7 +176,7 @@ export function Nearby({ trip, list, today }) {
   }
   const options = days.map((d) => {
     const current = d.depart === trip.depart;
-    const fares = current ? trip.fares : prices[d.depart];
+    const fares = current ? (trip.fares ?? null) : prices[d.depart];
     const best = fares?.find(
       (f) =>
         matches(f, list.filters) &&

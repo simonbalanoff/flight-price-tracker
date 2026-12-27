@@ -341,7 +341,8 @@ export function Watchlist({ rows, refresh, airports, alerts }) {
               </b>
               <small>
                 {w.search
-                  ? t.watch_airlines.join(", ") || "All airlines"
+                  ? t.watch_airlines.join(", ") ||
+                    (t.airline?.length ? "Selected airlines" : "All airlines")
                   : w.item.returnFlight
                     ? "Exact round trip"
                     : "Individual flight"}

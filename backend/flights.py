@@ -85,8 +85,10 @@ def fetch(query, args, *, outbound=None):
             html = fetch_flights_html(request)
             break
         except Exception as exc:
-            if attempt or not any(word in str(exc).lower() for word in
-                                  ("timeout", "timed out", "connection reset", "temporarily unavailable")):
+            transient = isinstance(exc, (TimeoutError, ConnectionResetError)) or any(
+                word in str(exc).lower() for word in
+                ("timeout", "timed out", "connection reset", "temporarily unavailable"))
+            if attempt or not transient:
                 raise
             time.sleep(0.6)
     script = LexborHTMLParser(html).css_first(r"script.ds\:1")

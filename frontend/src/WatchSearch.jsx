@@ -164,7 +164,7 @@ export function SearchActions({
               aria-pressed={!names.length}
               onClick={() => change([])}
             >
-              All airlines
+              {r.airlines?.length ? "All selected airlines" : "All airlines"}
             </button>
             {[...new Set([...available, ...names])].map((name) => (
               <button
@@ -213,6 +213,8 @@ export function SearchActions({
           </div>
           <small>
             Checks the lowest matching fare every 6 hours while the server runs.
+            {r.back &&
+              "This tracks starting prices. Choose a return to watch an exact round trip. "}
             Your target flags deals. Shortlisted flights and sorting only affect
             this view.
           </small>

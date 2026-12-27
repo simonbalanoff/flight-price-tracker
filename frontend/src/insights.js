@@ -41,9 +41,9 @@ export function advice(price, target, depart, history, today = new Date()) {
   if (!context)
     return [
       "Building a baseline",
-      "Timing guidance starts after five previous checks.",
+      "Price comparisons need five previous checks.",
     ];
-  if (days > 21 && price >= median * 1.1)
+  if (days > 21 && price * 10 >= median * 11)
     return [
       "Consider waiting",
       "$" + (price - median) + " above your usual fare.",
