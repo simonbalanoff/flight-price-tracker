@@ -1,23 +1,31 @@
 import { useState, useId } from "react";
-import { CalendarDays, ChartNoAxesCombined, Plane } from "lucide-react";
+import {
+  CalendarDays,
+  ChartNoAxesCombined,
+  Plane,
+  Compass,
+} from "lucide-react";
 
 export function ResultTabs({ active, onChange, count }) {
   const tabs = [
     ["flights", "Flights", Plane],
+    ["explore", "Explore", Compass],
     ["trends", "Trends", ChartNoAxesCombined],
   ];
   function move(event) {
     const key = event.key;
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(key)) return;
     event.preventDefault();
+    const index = tabs.findIndex(([id]) => id === active);
     const next =
       key === "Home"
-        ? "flights"
+        ? tabs[0][0]
         : key === "End"
-          ? "trends"
-          : active === "flights"
-            ? "trends"
-            : "flights";
+          ? tabs.at(-1)[0]
+          : tabs[
+              (index + (key === "ArrowLeft" ? -1 : 1) + tabs.length) %
+                tabs.length
+            ][0];
     onChange(next);
     document.getElementById(next + "-tab").focus();
   }

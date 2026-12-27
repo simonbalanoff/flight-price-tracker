@@ -1,4 +1,4 @@
-import {confirmStop} from "./watchView";
+import { confirmStop } from "./watchView";
 import { preferences, flags } from "./insights";
 import { matches, setFilters, filterLabels } from "./filters";
 import { useRef, useState } from "react";
@@ -86,10 +86,10 @@ export function SearchActions({
   function change(next) {
     setNames(next);
     const previous = rows?.find((w) => sameSearch(w, r, next));
-    setAmount(previous?(previous.target??""):(r.target||""));
+    setAmount(previous ? (previous.target ?? "") : r.target || "");
   }
   async function submit(remove) {
-    if(remove&&!confirmStop(editing))return;
+    if (remove && !confirmStop(editing)) return;
     setBusy(true);
     try {
       const res = remove

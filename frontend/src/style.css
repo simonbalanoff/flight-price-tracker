@@ -1417,15 +1417,13 @@ button.pick:hover {
 .nearby button {
   margin-bottom: 5px;
 }
-.dayStrip,
-.watchGroups {
+.dayStrip {
   display: flex;
   gap: 6px;
   margin-top: 10px;
   flex-wrap: wrap;
 }
-.dayStrip a,
-.watchGroups button {
+.dayStrip a {
   flex: 1 1 110px;
   display: grid;
   text-align: center;
@@ -1439,21 +1437,16 @@ button.pick:hover {
   font-size: 12px;
   margin: 0;
 }
-.dayStrip b,
-.watchGroups b,
-.watchMetrics b {
+.dayStrip b {
   font-size: 17px;
   color: #142842;
   font-variant-numeric: tabular-nums;
 }
-.dayStrip .lowest b,
-.watchMetrics .saving {
+.dayStrip .lowest b {
   color: #107453;
 }
 .dayStrip a:hover,
-.watchGroups button:hover,
 .dayStrip [aria-current],
-.watchGroups [aria-pressed="true"],
 .pairWatch[aria-pressed="true"],
 .alertControl [aria-pressed="true"] {
   border-color: #1766dc;
@@ -1468,28 +1461,6 @@ button.pick:hover {
 .returnOption a {
   min-width: 0;
 }
-.dashboardTitle,
-.watchMetrics {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin: 18px 0;
-}
-.dashboardTitle h1 {
-  margin: 0;
-}
-.watchMetrics {
-  margin: 0;
-  gap: 8px;
-  padding: 10px 0;
-  border-top: 1px solid #e5ebf2;
-}
-.watchMetrics .chart {
-  width: 35%;
-  max-width: 240px;
-}
 .advice {
   background: #edf5ff;
   color: #274869;
@@ -1503,13 +1474,6 @@ button.pick:hover {
   margin-right: 5px;
 }
 @media (max-width: 600px) {
-  .watchMetrics .chart {
-    width: 100%;
-    margin: auto;
-  }
-  .watchGroups button {
-    flex-basis: 30%;
-  }
   .dayStrip a {
     flex-basis: 30%;
   }
@@ -1751,7 +1715,6 @@ button:disabled {
     input,
     select,
     .scrollTable th:first-child,
-    .watchGroups button,
     .dayStrip a,
     .filterFields,
     .toolButtons button,
@@ -1773,7 +1736,6 @@ button:disabled {
     .advice,
     .fareGrid a,
     .best,
-    .watchMetrics,
     .option:hover,
     .returnOption:hover,
     .skeleton,
@@ -1809,8 +1771,6 @@ button:disabled {
     .resultTabs button,
     .chooseReturn,
     .dayStrip b,
-    .watchGroups b,
-    .watchMetrics b,
     .rdp-root,
     .rdp-day_button
   ) {
@@ -1862,12 +1822,7 @@ button:disabled {
   background: #234e85;
 }
 [data-theme="dark"]
-  :is(
-    .fareGrid .cheap,
-    .fareGrid .cheap b,
-    .watchMetrics .saving,
-    .dayStrip .lowest b
-  ) {
+  :is(.fareGrid .cheap, .fareGrid .cheap b, .dayStrip .lowest b) {
   color: #72ecc1;
 }
 [data-theme="dark"]
@@ -1911,4 +1866,52 @@ button:disabled {
 }
 [data-theme="dark"] .option:hover {
   background: #203955;
+}
+
+.fareRefresh,
+.fareRefresh button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.fareRefresh small {
+  margin: 0;
+  font-size: 12px;
+}
+.fareRefresh button {
+  color: #175dc1;
+}
+[data-theme="dark"] .fareRefresh button {
+  color: #93c4ff;
+}
+.resultsHeading {
+  margin: 10px 0 12px;
+}
+#explore-panel h2 {
+  margin: 12px 0 4px;
+}
+@media (max-width: 500px) {
+  .resultTabs {
+    gap: 5px;
+  }
+  .resultTabs button {
+    font-size: 13px;
+    gap: 5px;
+  }
+  .toolbar {
+    gap: 3px;
+  }
+  .fareRefresh small {
+    font-size: 11px;
+  }
+  .fareRefresh button {
+    padding: 5px;
+  }
+}
+@media (max-width: 365px) {
+  .resultTabs svg,
+  .fareRefresh small {
+    display: none;
+  }
 }

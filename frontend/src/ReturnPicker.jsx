@@ -1,4 +1,4 @@
-import {confirmStop} from "./watchView";
+import { confirmStop } from "./watchView";
 import { Comparison } from "./Explore";
 import { createPortal } from "react-dom";
 import Controls, { useList, FlightInfo, Pick, accent } from "./Controls";
@@ -130,7 +130,7 @@ function Returns({ fares, target, parent, rows, refresh, trip, outbound }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   async function toggle(f, saved) {
-    if(saved&&!confirmStop(saved))return;
+    if (saved && !confirmStop(saved)) return;
     setBusy(true);
     setError("");
     try {

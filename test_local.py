@@ -91,3 +91,25 @@ class LocalFeatures(unittest.TestCase):
         self.assertTrue(any(a["code"]=="MDW" for a in choices))
         self.assertTrue(all(a["miles"]<=100 and a["code"]!="ORD" for a in choices))
         self.assertEqual(self.client.get("/api/nearby/ZZZZ").status_code,400)
+
+    @patch("backend.flights.fetch")
+    def test_editing_a_target_preserves_history_and_filters(self, fetch):
+        fetch.return_value = ([self.item], None)
+        token = self.search().json["token"]
+        self.client.post("/api/watches", json=dict(token=token, target=205, filters={"maxPrice": 220}))
+        before = watches.listing()[0]
+        path = "/api/watches/" + str(before["id"])
+        for invalid in [{}, {"target": False}, {"target": -5}, {"target": 3.14}]:
+            self.assertEqual(self.client.patch(path, json=invalid).status_code, 400)
+        for value in [150, None]:
+            self.assertEqual(self.client.patch(path, json={"target": value}).status_code, 200)
+            self.assertEqual(watches.listing(), [dict(before, target=value)])
+        fetch.assert_called_once()
+        self.client.delete(path)
+        self.assertEqual(self.client.patch(path, json={"target": 125}).status_code, 404)
+
+    def test_private_api_responses_are_not_cached(self):
+        response = self.client.get("/api/watches")
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+        self.assertIn("frame-ancestors 'none'", response.headers["Content-Security-Policy"])
+        self.assertEqual(response.headers["Referrer-Policy"], "no-referrer")

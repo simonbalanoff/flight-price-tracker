@@ -3,10 +3,17 @@ import { Preferences, useAlerts } from "./FareTools";
 import { flags } from "./insights";
 import Watchlist from "./Dashboard";
 import { Results } from "./Flights";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { DayPicker } from "react-day-picker";
-import { Plane, ArrowLeftRight, Search, Eye, CalendarDays } from "lucide-react";
+import {
+  RefreshCw,
+  Plane,
+  ArrowLeftRight,
+  Search,
+  Eye,
+  CalendarDays,
+} from "lucide-react";
 import Airport, { directory } from "./Airport";
 import "react-day-picker/style.css";
 import "./style.css";
@@ -107,16 +114,18 @@ function StopRange() {
 }
 
 function App() {
-  const [watching, setWatching] = useState(location.hash==="#watching");
+  const [watching, setWatching] = useState(location.hash === "#watching");
 
-  const [rows, setRows] = useState(null);
+  const [rows, setRows] = useState(undefined);
   const alerts = useAlerts(rows);
-  const activeCount=rows?.filter(w=>w.status!=="ended").length||0;
-  useEffect(()=>{
-    function sync(){setWatching(location.hash==="#watching")}
-    window.addEventListener("hashchange",sync);
-    return ()=>window.removeEventListener("hashchange",sync);
-  },[]);
+  const activeCount = rows?.filter((w) => w.status !== "ended").length || 0;
+  useEffect(() => {
+    function sync() {
+      setWatching(location.hash === "#watching");
+    }
+    window.addEventListener("popstate", sync);
+    return () => window.removeEventListener("popstate", sync);
+  }, []);
   const [airports, setAirports] = useState([]);
   const [route, setRoute] = useState([trip.origin, trip.destination]);
   const [round, setRound] = useState(!!trip.back);
@@ -126,10 +135,16 @@ function App() {
   });
   const [result, setResult] = useState({});
   const [busy, setBusy] = useState(resultsPage);
-  const refresh = () =>
-    get("watches")
-      .then(setRows)
-      .catch(() => setRows(null));
+  const requestNumber = useRef(0);
+  async function refresh() {
+    const id = ++requestNumber.current;
+    try {
+      const watches = await get("watches");
+      if (id === requestNumber.current) setRows(watches);
+    } catch {
+      if (id === requestNumber.current) setRows(null);
+    }
+  }
   useEffect(() => {
     refresh();
     const timer = setInterval(refresh, 60000);
@@ -214,12 +229,15 @@ function App() {
         const data = await response.json();
         if (params.has("fresh")) {
           params.delete("fresh");
-          history.replaceState(null, "", "/results?" + params);
+          history.replaceState(null, "", "/results?" + params + location.hash);
         }
         if (data.fares) remember(trip);
         setResult({
           ...trip,
           ...data,
+          checkedAt: new Date(
+            Date.now() - (data.cachedSeconds || 0) * 1000,
+          ).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }),
           dateLabel: [display(parseDay("depart")), display(parseDay("back"))]
             .filter(Boolean)
             .join(" – "),
@@ -245,7 +263,17 @@ function App() {
           </a>
           <div className="navLinks">
             <Theme />
-            <button aria-pressed={!watching} onClick={() => {history.replaceState(null,"",location.pathname+location.search);setWatching(false)}}>
+            <button
+              aria-pressed={!watching}
+              onClick={() => {
+                history.replaceState(
+                  null,
+                  "",
+                  location.pathname + location.search,
+                );
+                setWatching(false);
+              }}
+            >
               <Search size={15} />
               {resultsPage ? "Results" : "Search"}
             </button>
@@ -253,7 +281,13 @@ function App() {
               aria-pressed={watching}
               onClick={() => {
                 refresh();
-                location.hash="watching";setWatching(true);
+                if (!watching)
+                  history.pushState(
+                    null,
+                    "",
+                    location.pathname + location.search + "#watching",
+                  );
+                setWatching(true);
               }}
             >
               <Eye size={16} />
@@ -323,7 +357,8 @@ function App() {
                           <input
                             type="number"
                             min="1"
-                            name="target" max="9999999"
+                            name="target"
+                            max="9999999"
                             defaultValue={trip.target || ""}
                             placeholder="Optional"
                           />
@@ -368,6 +403,25 @@ function App() {
             <>
               <div className="toolbar">
                 <a href={"/" + location.search}>← Back to search</a>
+                {result.fares && (
+                  <div className="fareRefresh">
+                    <small>
+                      {result.cachedSeconds == null ? "Checked" : "Cached"}{" "}
+                      {result.checkedAt}
+                    </small>
+                    <button
+                      title="Refresh fares"
+                      onClick={() => {
+                        const url = new URL(location.href);
+                        url.searchParams.set("fresh", "1");
+                        location.replace(url);
+                      }}
+                    >
+                      <RefreshCw size={14} />
+                      Refresh
+                    </button>
+                  </div>
+                )}
               </div>
               {busy ? (
                 <Skeleton />

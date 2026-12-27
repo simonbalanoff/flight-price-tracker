@@ -1,12 +1,25 @@
 from pathlib import Path
 
-from flask import Flask, send_from_directory
+from flask import Flask, send_from_directory, request
 from backend.api import api
 
 dist = Path(__file__).parent / "frontend" / "dist"
 app = Flask(__name__, static_folder=str(dist / "assets"), static_url_path="/assets")
 app.config.update(TRUSTED_HOSTS=["localhost", "127.0.0.1"], MAX_CONTENT_LENGTH=4096)
 app.register_blueprint(api, url_prefix="/api")
+
+
+@app.after_request
+def response_headers(response):
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; style-src 'self' 'unsafe-inline'; "
+        "object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+    )
+    if request.path.startswith("/api/") and request.path != "/api/airports":
+        response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @app.get("/results")

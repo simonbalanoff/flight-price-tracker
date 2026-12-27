@@ -8,12 +8,7 @@ import { useState } from "react";
 import { ResultTabs, RouteHistory, BookingWindow } from "./Trends";
 import { ArrowUpRight } from "lucide-react";
 
-import {
-  SearchActions,
-  sameSearch,
-  stopSummary,
-
-} from "./WatchSearch";
+import { SearchActions, sameSearch, stopSummary } from "./WatchSearch";
 
 export function Chart({ prices }) {
   if (prices.length < 2) return null;
@@ -121,21 +116,20 @@ export function Results({ result: r, refresh, rows }) {
   const cheapest = list.filtered[0];
   const search = { ...r, filters };
   const [budget, setTarget] = useState(r.target);
-  const [tab, setTab] = useState(() =>
-    new URLSearchParams(location.search).get("tab") === "trends"
-      ? "trends"
-      : "flights",
-  );
+  const [tab, setTab] = useState(() => {
+    const initial = new URLSearchParams(location.search).get("tab");
+    return ["trends", "explore"].includes(initial) ? initial : "flights";
+  });
   function changeTab(next) {
     const url = new URL(location.href);
-    if (next === "trends") url.searchParams.set("tab", next);
+    if (next !== "flights") url.searchParams.set("tab", next);
     else url.searchParams.delete("tab");
     history.replaceState(null, "", url);
     setTab(next);
   }
   const saved = rows?.find((w) => sameSearch(w, search, selected));
 
-  const target=saved ? (saved.target??0) : budget;
+  const target = saved ? (saved.target ?? 0) : budget;
   function select(names, budget = target) {
     const url = new URL(location.href);
     if (budget) url.searchParams.set("target", budget);
@@ -185,24 +179,6 @@ export function Results({ result: r, refresh, rows }) {
           onSelect={select}
         />
       </div>
-      <div className="fresh">
-        <small>
-          {r.cachedSeconds != null
-            ? "Cached · " +
-              (r.cachedSeconds<60?"under a minute old":Math.floor(r.cachedSeconds / 60)+" min old at load")
-            : "Fresh lookup"}{" "}
-          · Coverage varies by airline.
-        </small>
-        <button
-          onClick={() => {
-            const url = new URL(location.href);
-            url.searchParams.set("fresh", "1");
-            location.assign(url);
-          }}
-        >
-          Refresh fares
-        </button>
-      </div>
       {!rows && <small>Watchlist unavailable. Refresh to try again.</small>}
       <ResultTabs active={tab} onChange={changeTab} count={options.length} />
       <div
@@ -211,8 +187,6 @@ export function Results({ result: r, refresh, rows }) {
         aria-labelledby="flights-tab"
         hidden={tab !== "flights"}
       >
-        <Nearby trip={r} list={list} today={todayISO()} />
-        <Explore trip={r} list={list} today={todayISO()} />
         <Controls list={list} target={target} />
         <Comparison list={list} />
         {!options.length ? (
@@ -240,11 +214,25 @@ export function Results({ result: r, refresh, rows }) {
           </div>
         )}
         <small className="resultCount">
-          Local times ·{" "}
+          Local times · Coverage varies by airline ·{" "}
           {r.back
             ? "Starting round-trip fares. Choose a return for the total."
             : "One-way fares."}
         </small>
+      </div>
+      <div
+        role="tabpanel"
+        id="explore-panel"
+        aria-labelledby="explore-tab"
+        hidden={tab !== "explore"}
+      >
+        <h2>Compare options</h2>
+        <small>
+          Check other dates, airports and bag estimates using your flight
+          filters. {r.back && "Date comparisons keep the same trip length."}
+        </small>
+        <Nearby trip={r} list={list} today={todayISO()} />
+        <Explore trip={r} list={list} today={todayISO()} />
       </div>
       <div
         role="tabpanel"
@@ -285,7 +273,13 @@ export function Results({ result: r, refresh, rows }) {
                 </div>
               )}
             </div>
-            {cheapest && (
+            {cheapest && !saved && !target && (
+              <div className="advice">
+                Choose <b>Watch search</b> to build a price history for these
+                filters. Route trends cover all airlines.
+              </div>
+            )}
+            {cheapest && (saved || target > 0) && (
               <Advice
                 price={cheapest.price}
                 target={target || saved?.target}

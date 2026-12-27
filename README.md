@@ -19,7 +19,13 @@ For subsequent launches, run only `.venv/bin/python app.py`. Flask serves the bu
 
 Choose adults, children and a cabin on the web form. At least one adult is required. Prices and targets apply to the whole party. Recent searches stay in this browser until cleared or displaced by six newer searches. Use the sun or moon in the header to switch themes.
 
+## Before sharing
+
+This is a single-user app. Run it on loopback only. Anyone with access to the server can see and change all saved searches and notification settings. Keep the SQLite database private. A public deployment would need authentication, per-user data separation, limits on requests to the fare provider and a production server with a single scheduled checker. Desktop notifications run on the computer running Python.
+
 ## Filtering and comparing
+
+The **Flights** tab contains flight filters and sorting. **Explore** groups alternative dates, airports and bag quotes. **Trends** shows the route history and guidance. Use the arrow keys on the tab bar to switch views.
 
 Successful outbound web results are cached in memory for five minutes. **Refresh fares** requests a new quote. Cached results and previews do not write additional history. Scheduled checks bypass the cache. If some explicitly requested airlines are missing, a full search can make one extra lookup for those carriers.
 
@@ -45,6 +51,8 @@ Use **Flights** to narrow the list and **Trends** to compare the current matchin
 Choose **Watch search** from either tab. Confirm your route, dates and stop range, select all airlines or a subset of those returned, and optionally set a target price. Watches use the outbound filters. A maximum price filter excludes more expensive offers. A target price keeps those observations and flags deals. The app flags prices at or below the target. Different airline selections create separate watches. Reopen the same selection to update the price target or stop watching. Stopping deletes that watch and its samples. Existing individual-flight watches keep tracking their original flights.
 
 The Python server normally checks saved searches every six hours while running, including after restarting when overdue. Keep the computer awake and connected for regular checks. The browser can close. Stop limits apply to the outbound and the return picker. Whole-search watches track starting prices. Under **Choose return**, use the eye beside a return to watch that exact combination at its combined price. This uses the search target and requires an additional return lookup for each distinct outbound during a check. Missing flights or failed requests preserve the last confirmed price.
+
+Open [Watching](http://127.0.0.1:5050/#watching) and search by route, airline, flight number or city. Expand a row for details. Edit or clear a target without resetting its history. Stopping a watch requires confirmation and removes its observations. **Alerts** opens the notification settings.
 
 **Watching** groups active watches, price drops, target matches and checks needing attention. Expired watches move to **Archived** automatically and retain their history. Failed requests are retried after one hour. A successful search with no matching fares stays on the regular six-hour schedule.
 
