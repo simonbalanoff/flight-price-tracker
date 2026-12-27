@@ -956,3 +956,359 @@ dialog .watchButton {
     display: block;
   }
 }
+.tools {
+  container-type: inline-size;
+  margin: 12px 0 8px;
+  font-size: 13px;
+}
+.toolBar,
+.toolButtons,
+.sorter,
+.filterHead,
+.filterFields,
+.matchLine,
+.timePair,
+.length > div,
+.flightTimes,
+.returnOption {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.toolBar {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.toolButtons,
+.filterFields,
+.matchLine {
+  flex-wrap: wrap;
+}
+.toolButtons button,
+.sorter,
+.filterFields button,
+.filterFields select,
+.filterFields input:not([type="checkbox"]) {
+  background: white;
+  border: 1px solid #d5dfeb;
+  min-height: 36px;
+  border-radius: 9px;
+  padding: 7px 11px;
+  font-size: 13px;
+  gap: 6px;
+  font-weight: 550;
+  color: #264365;
+}
+.toolButtons button:hover,
+.toolButtons [aria-expanded="true"],
+.filterFields button:hover,
+.toolButtons .filtered {
+  background: #e9f2ff;
+  color: #144fae;
+  border-color: #accafa;
+}
+.toolButtons [aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.sorter {
+  padding: 0 3px 0 9px;
+  gap: 3px;
+}
+.sorter select {
+  font: inherit;
+  color: inherit;
+  max-width: 118px;
+  border: 0;
+  background: transparent;
+  padding: 6px 0;
+}
+.sorter button {
+  padding: 6px;
+  color: #165dc2;
+}
+.sorter button:hover {
+  background: #edf3fa;
+}
+.matchLine {
+  margin-top: 8px;
+  gap: 12px;
+  min-height: 24px;
+}
+.matchLine small {
+  margin: 0 auto 0 0;
+  font-size: 13px;
+}
+.matchLine button,
+.filterHead button {
+  font-size: 13px;
+  color: #175dc1;
+  padding: 3px 5px;
+  gap: 5px;
+}
+.matchLine button[aria-pressed="true"] {
+  background: #dceaff;
+}
+.filterBox {
+  padding: 12px 15px 14px;
+  background: #fff;
+  border: 1px solid #dce3ed;
+  border-radius: 12px;
+  margin-top: 10px;
+}
+.filterHead {
+  margin-bottom: 9px;
+  gap: 10px;
+}
+.filterHead b {
+  margin-right: auto;
+  font-size: 14px;
+}
+.filterFields {
+  gap: 10px;
+  align-items: flex-end;
+}
+.filterFields label,
+.length > b {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: #4d6380;
+  font-weight: 550;
+}
+.filterFields button[aria-pressed="true"] {
+  background: var(--accent, #175dc1);
+  border-color: transparent;
+  color: white;
+}
+.filterFields button span {
+  font-size: 12px;
+  font-weight: 400;
+}
+.filterFields input:not([type="checkbox"]) {
+  width: 124px;
+  font-weight: 400;
+}
+.filterFields select {
+  font-family: inherit;
+}
+.filterBox > small {
+  margin-top: 10px;
+  font-size: 12px;
+}
+.length > div {
+  gap: 5px;
+  margin-top: 4px;
+}
+.length label {
+  position: relative;
+  font-size: 0;
+}
+.filterFields .length input[type="number"] {
+  width: 80px;
+}
+.sameDay {
+  display: flex !important;
+  align-items: center;
+  height: 36px;
+}
+.sameDay input {
+  width: 16px;
+  height: 16px;
+  accent-color: #175dc1;
+}
+.tools button:focus-visible,
+.pick:focus-visible {
+  outline: 2px solid #2071dc;
+  outline-offset: 2px;
+}
+.flightList .option {
+  gap: 0;
+  padding: 2px 16px 2px 9px;
+}
+.flightList .option:hover,
+.returnOption:hover {
+  background: #f8fbff;
+}
+.flightList .option:first-child {
+  border-radius: 16px 16px 0 0;
+}
+.flightList .option:last-child {
+  border-radius: 0 0 16px 16px;
+}
+.option button.pick,
+.returnOption button.pick {
+  color: #70849e;
+  background: transparent;
+  padding: 9px;
+}
+.option button.pick[aria-pressed="true"],
+.returnOption button.pick[aria-pressed="true"],
+button.pick:hover {
+  color: #145dcc;
+  background: #e9f2ff;
+}
+.flightTimes {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.flightTimes span {
+  font-size: 13px;
+  color: #48617e;
+  font-variant-numeric: tabular-nums;
+}
+.flightTimes sup {
+  font-size: 10px;
+  margin-left: 3px;
+}
+.flightInfo {
+  min-width: 0;
+}
+.flightInfo small {
+  overflow-wrap: anywhere;
+}
+.flightList .right strong {
+  white-space: nowrap;
+}
+.flightList .right small {
+  color: #107453;
+}
+.resultCount {
+  margin: 10px 0;
+}
+.emptyState {
+  padding: 26px;
+  text-align: center;
+}
+.returnDialog {
+  width: min(810px, 96vw);
+}
+.returnOption {
+  border-top: 1px solid #e5ebf2;
+}
+.returnOption a {
+  border: 0;
+}
+.returnOption .flightTimes b {
+  font-size: 15px;
+}
+@container (max-width:735px) {
+  .toolBar {
+    align-items: stretch;
+    gap: 8px;
+  }
+  .toolButtons {
+    gap: 6px;
+  }
+  .sorter {
+    margin-left: auto;
+  }
+  .toolButtons button {
+    padding: 7px 9px;
+  }
+  .filterFields .length input[type="number"] {
+    width: 68px;
+    padding: 6px;
+  }
+  .filterBox {
+    padding: 10px;
+  }
+}
+@container (max-width:480px) {
+  .toolButtons button {
+    font-size: 12px;
+    gap: 3px;
+    flex: auto;
+  }
+  .toolButtons {
+    display: contents;
+  }
+  .toolBar {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .toolBar button {
+    padding: 6px 3px;
+    line-height: 1.12;
+  }
+  .sorter {
+    margin: 0;
+    padding: 0 3px;
+  }
+  .sorter select {
+    min-width: 0;
+    width: 100%;
+    font-size: 12px;
+  }
+  .filterFields {
+    gap: 9px;
+  }
+  .filterFields > label,
+  .length,
+  .timePair {
+    min-width: 0;
+    flex: 1;
+  }
+  .filterFields input:not([type="checkbox"]) {
+    width: 100%;
+    min-width: 0;
+  }
+  .timePair {
+    flex-basis: 100%;
+  }
+  .timePair label {
+    flex: 1;
+  }
+  .filterFields .length input[type="number"] {
+    width: 100%;
+    min-width: 0;
+  }
+  .length label {
+    flex: 1;
+    min-width: 0;
+  }
+  .length > b {
+    white-space: nowrap;
+  }
+}
+@media (max-width: 600px) {
+  .flightList .option {
+    padding: 4px 7px 4px 2px;
+  }
+  .option button.pick,
+  .returnOption button.pick {
+    padding: 6px;
+  }
+  .flightTimes {
+    gap: 4px 8px;
+  }
+  .flightTimes span {
+    font-size: 12px;
+  }
+  .flightList .line {
+    padding-left: 12px;
+    min-width: 0;
+  }
+  .flightList .line:before {
+    left: 1px;
+    width: 3px;
+  }
+  .flightList .line > div:first-child {
+    min-width: 0;
+  }
+  .flightList .links {
+    margin-top: 6px;
+  }
+  .flightList .right strong {
+    font-size: 14px;
+  }
+  .returnOption {
+    gap: 0;
+  }
+  .returnDialog {
+    padding: 12px;
+  }
+  .returnList {
+    max-height: none;
+  }
+}

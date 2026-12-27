@@ -1,3 +1,5 @@
+import { createPortal } from "react-dom";
+import Controls, { useList, FlightInfo, Pick, accent } from "./Controls";
 import { useState, useRef } from "react";
 import { X, ArrowUpRight } from "lucide-react";
 
@@ -9,7 +11,7 @@ function day(iso) {
   });
 }
 
-export default function ReturnPicker({ trip, outbound, target, airlines }) {
+export default function ReturnPicker({ trip, outbound, target, list }) {
   const dialog = useRef(null);
   const [fares, setFares] = useState(null);
   const [error, setError] = useState("");
@@ -36,9 +38,7 @@ export default function ReturnPicker({ trip, outbound, target, airlines }) {
       setLoading(false);
     }
   }
-  const matches = fares?.filter(
-    (f) => !airlines.length || airlines.includes(f.airline),
-  );
+  const [opened, setOpened] = useState(false);
   return (
     <>
       <button
@@ -46,56 +46,95 @@ export default function ReturnPicker({ trip, outbound, target, airlines }) {
         className="chooseReturn"
         aria-haspopup="dialog"
         onClick={() => {
+          setOpened(true);
           dialog.current.showModal();
           if (!fares) load();
         }}
       >
         Choose return →
       </button>
-      <dialog
-        ref={dialog}
-        className="returnDialog"
-        aria-label="Choose return flight"
-      >
-        <div className="dialogTitle">
-          <h2>Choose your return</h2>
-          <button aria-label="Close" onClick={() => dialog.current.close()}>
-            <X size={20} />
-          </button>
-        </div>
-        <div className="tripRecap">
+      {createPortal(
+        <dialog
+          ref={dialog}
+          onClose={() => setOpened(false)}
+          className="returnDialog"
+          aria-label="Choose return flight"
+        >
+          <div className="dialogTitle">
+            <h2>Choose your return</h2>
+            <button aria-label="Close" onClick={() => dialog.current.close()}>
+              <X size={20} />
+            </button>
+          </div>
+          <div className="tripRecap">
+            <b>
+              {trip.origin} → {trip.destination}
+            </b>
+            <span>{day(trip.depart)}</span>
+            <small>
+              {outbound.numbers.join(" / ")} · {outbound.leave} –{" "}
+              {outbound.arrive}
+              {outbound.days > 0 ? " +" + outbound.days : ""}
+            </small>
+          </div>
           <b>
-            {trip.origin} → {trip.destination}
+            {trip.destination} → {trip.origin} · {day(trip.back)}
           </b>
-          <span>{day(trip.depart)}</span>
           <small>
-            {outbound.numbers.join(" / ")} · {outbound.leave} –{" "}
-            {outbound.arrive}
-            {outbound.days > 0 ? " +" + outbound.days : ""}
+            Prices include both flights. Select a return to open booking
+            options.
           </small>
-        </div>
-        <b>
-          {trip.destination} → {trip.origin} · {day(trip.back)}
-        </b>
-        <small>
-          Prices include both flights. Select a return to open booking options.
-        </small>
-        {loading && <p role="status">Checking return fares…</p>}
-        {error && <p role="alert">{error}</p>}
-        {matches?.length > 0 && (
-          <div className="returnList">
-            {matches.map((f) => (
-              <a key={f.id} href={f.itinerary} target="_blank" rel="noreferrer">
-                <div>
-                  <b>
-                    {f.leave} → {f.arrive}
-                    {f.days > 0 ? " +" + f.days : ""}
-                  </b>
-                  <small>
-                    {f.airline} · {f.numbers.join(" / ")} ·{" "}
-                    {f.via.length ? "Via " + f.via.join(", ") : "Nonstop"}
-                  </small>
-                </div>
+          {loading && <p role="status">Checking return fares…</p>}
+          {error && <p role="alert">{error}</p>}
+          {opened && fares?.length > 0 && (
+            <Returns fares={fares} target={target} parent={list} />
+          )}
+          {fares?.length === 0 && (
+            <p>No returns matched your original search.</p>
+          )}
+          {(error || fares?.length === 0) && (
+            <div className="choices">
+              <button onClick={load} disabled={loading}>
+                Try again
+              </button>
+              <a href={outbound.itinerary} target="_blank" rel="noreferrer">
+                Check Google Flights ↗
+              </a>
+            </div>
+          )}
+        </dialog>,
+        document.body,
+      )}
+    </>
+  );
+}
+
+function Returns({ fares, target, parent }) {
+  const { minPrice, maxPrice } = parent.filters;
+  const list = useList(fares, {
+    names: parent.names,
+    filters: Object.fromEntries(
+      Object.entries({ minPrice, maxPrice }).filter(([, v]) => v != null),
+    ),
+    sort: parent.sort,
+    desc: parent.desc,
+  });
+  return (
+    <>
+      <Controls list={list} target={target} compact />
+      {list.visible.length === 0 ? (
+        <p>No matching returns. Clear filters to see all options.</p>
+      ) : (
+        <div className="returnList">
+          {list.visible.map((f) => (
+            <div
+              key={f.id}
+              className="returnOption"
+              style={{ "--carrier": accent(f.code) }}
+            >
+              <Pick flight={f} list={list} />
+              <a href={f.itinerary} target="_blank" rel="noreferrer">
+                <FlightInfo flight={f} />
                 <div className="right">
                   <strong>${f.price}</strong>
                   <small>
@@ -104,23 +143,10 @@ export default function ReturnPicker({ trip, outbound, target, airlines }) {
                 </div>
                 <ArrowUpRight size={16} />
               </a>
-            ))}
-          </div>
-        )}
-        {matches?.length === 0 && (
-          <p>No return flights matched your filters.</p>
-        )}
-        {(error || matches?.length === 0) && (
-          <div className="choices">
-            <button onClick={load} disabled={loading}>
-              Try again
-            </button>
-            <a href={outbound.itinerary} target="_blank" rel="noreferrer">
-              Check Google Flights ↗
-            </a>
-          </div>
-        )}
-      </dialog>
+            </div>
+          ))}
+        </div>
+      )}
     </>
   );
 }

@@ -9,7 +9,7 @@ from itertools import groupby
 from types import SimpleNamespace
 
 import track
-from . import flights
+from . import flights, filters
 
 INTERVAL = 6 * 3600
 lock = threading.Lock()
@@ -47,8 +47,9 @@ def observe(db, key, item, market, status):
         db.execute("INSERT INTO observations VALUES (?,?,?)", (key, now, item["price"]))
 
 
-def best_match(options, airlines):
-    return min((f for f in options if not airlines or f["airline"] in airlines),
+def best_match(options, airlines, criteria=None):
+    return min((f for f in options if (not airlines or f["airline"] in airlines)
+                and filters.matches(f, criteria or {})),
                key=lambda f: f["price"], default=None)
 
 
@@ -106,7 +107,7 @@ def check_due():
             with db:
                 for row in group:
                     if row["flight"] == "*":
-                        item = best_match(items.values(), args.watch_airlines)
+                        item = best_match(items.values(), args.watch_airlines, getattr(args, "filters", None))
                     else:
                         item = items.get(row["flight"])
                     if db.execute("SELECT 1 FROM watches WHERE id=?", (row["id"],)).fetchone():

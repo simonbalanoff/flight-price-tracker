@@ -1,3 +1,5 @@
+import Controls, { useList, FlightInfo, Pick, accent } from "./Controls";
+import { filterLabels } from "./filters";
 import ReturnPicker from "./ReturnPicker";
 import { useState } from "react";
 import { ResultTabs, RouteHistory, BookingWindow } from "./Trends";
@@ -11,24 +13,6 @@ import {
   savedStops,
   searchUrl,
 } from "./WatchSearch";
-
-const colors = {
-  UA: "#174cb0",
-  AA: "#007589",
-  DL: "#b31b42",
-  WN: "#6242aa",
-  F9: "#187044",
-  B6: "#123773",
-  AS: "#266f82",
-};
-function accent(code) {
-  return (
-    colors[code] ||
-    "hsl(" +
-      ([...String(code)].reduce((v, c) => v * 37 + c.charCodeAt(0), 0) % 360) +
-      " 55% 33%)"
-  );
-}
 
 function Chart({ prices }) {
   if (prices.length < 2) return null;
@@ -80,7 +64,7 @@ function Timing({ result: r }) {
   );
 }
 
-function Flight({ item: f, target, trip, airlines, watch }) {
+function Flight({ item: f, target, trip, list, watch }) {
   const link = airlineLink(f, trip);
   async function openBooking(event) {
     // Modified clicks and older watch entries still have a normal link.
@@ -134,21 +118,14 @@ function Flight({ item: f, target, trip, airlines, watch }) {
   return (
     <div className="line" style={{ "--carrier": accent(f.code) }}>
       <div>
-        <b>
-          {f.leave} → {f.arrive}
-          {f.days > 0 ? " +" + f.days : ""}
-        </b>
-        <small>
-          <b className="carrier">{f.airline}</b> · {f.numbers.join(" / ")} ·{" "}
-          {f.via.length ? "Via " + f.via.join(", ") : "Nonstop"}
-        </small>
+        <FlightInfo flight={f} />
         <div className="links">
           {trip.back && trip.token ? (
             <ReturnPicker
               trip={trip}
               outbound={f}
               target={target}
-              airlines={airlines}
+              list={list}
             />
           ) : trip.back && watch ? (
             <a href={searchUrl(watch)}>Choose flights →</a>
@@ -181,9 +158,10 @@ function Flight({ item: f, target, trip, airlines, watch }) {
   );
 }
 export function Results({ result: r, refresh, rows }) {
-  const [selected, setSelected] = useState(() =>
-    new URLSearchParams(location.search).getAll("show"),
-  );
+  const list = useList(r.fares || []);
+  const { names: selected, filters, visible: options } = list;
+  const cheapest = list.filtered[0];
+  const search = { ...r, filters };
   const [target, setTarget] = useState(r.target);
   const [tab, setTab] = useState(() =>
     new URLSearchParams(location.search).get("tab") === "trends"
@@ -197,7 +175,7 @@ export function Results({ result: r, refresh, rows }) {
     history.replaceState(null, "", url);
     setTab(next);
   }
-  const saved = rows?.find((w) => sameSearch(w, r, selected));
+  const saved = rows?.find((w) => sameSearch(w, search, selected));
 
   function select(names, budget = target) {
     const url = new URL(location.href);
@@ -207,12 +185,9 @@ export function Results({ result: r, refresh, rows }) {
     else url.searchParams.delete("target");
     history.replaceState(null, "", url);
     setTarget(budget);
-    setSelected(names);
+    list.change({ names });
   }
   if (!r.fares) return <p role="alert">{r.error}</p>;
-  const options = r.fares.filter(
-    (f) => !selected.length || selected.includes(f.airline),
-  );
   return (
     <section>
       <div className="resultsHeading">
@@ -222,11 +197,11 @@ export function Results({ result: r, refresh, rows }) {
           </h1>
           <div className="caption">
             {r.dateLabel} · {stopSummary(r)}
-            {target > 0 && " · Max $" + target}
+            {target > 0 && " · Target $" + target}
           </div>
         </div>
         <SearchActions
-          result={{ ...r, target }}
+          result={{ ...search, target }}
           rows={rows}
           refresh={refresh}
           selected={selected}
@@ -241,50 +216,30 @@ export function Results({ result: r, refresh, rows }) {
         aria-labelledby="flights-tab"
         hidden={tab !== "flights"}
       >
-        <div className="choices airlineFilters">
-          <button aria-pressed={!selected.length} onClick={() => select([])}>
-            All
-          </button>
-          {[...new Set(r.fares.map((f) => f.airline))].map((name) => (
-            <button
-              key={name}
-              style={{
-                "--carrier": accent(
-                  r.fares.find((f) => f.airline === name).code,
-                ),
-              }}
-              aria-pressed={selected.includes(name)}
-              onClick={() =>
-                select(
-                  selected.includes(name)
-                    ? selected.filter((x) => x !== name)
-                    : [...selected, name],
-                )
-              }
-            >
-              {name}
-            </button>
-          ))}
-        </div>
+        <Controls list={list} target={target} />
+        {!options.length ? (
+          <div className="card emptyState">
+            <b>No matching flights</b>
+            <small>
+              Try widening the time or price range, or clear the filters.
+            </small>
+          </div>
+        ) : (
+          <div className="card flightList">
+            {options.map((f) => (
+              <div className="option" key={f.id}>
+                <Pick flight={f} list={list} />
+                <Flight item={f} target={target} trip={r} list={list} />
+              </div>
+            ))}
+          </div>
+        )}
         <small className="resultCount">
           Local times ·{" "}
           {r.back
-            ? "From prices for round trips · Choose a return for the total"
-            : "One-way fares"}
+            ? "Starting round-trip fares. Choose a return for the total."
+            : "One-way fares."}
         </small>
-        {!options.length && (
-          <p>
-            No current fares for {selected.join(", ")}. Select All to see other
-            airlines.
-          </p>
-        )}
-        <div className="card">
-          {options.map((f) => (
-            <div className="option" key={f.id}>
-              <Flight item={f} target={target} trip={r} airlines={selected} />
-            </div>
-          ))}
-        </div>
       </div>
       <div
         role="tabpanel"
@@ -297,15 +252,19 @@ export function Results({ result: r, refresh, rows }) {
             <div className="card currentFare">
               <div>
                 <b>
-                  {options.length
-                    ? "$" + options[0].price + " lowest now"
+                  {cheapest
+                    ? "$" + cheapest.price + " lowest now"
                     : "No matching fares"}
                 </b>
                 <small>
-                  {selected.join(", ") || "All airlines"} · {stopSummary(r)}{" "}
+                  {[
+                    selected.join(", ") || "All airlines",
+                    stopSummary(r),
+                    ...filterLabels(filters),
+                  ].join(" · ")}{" "}
                   {target > 0 &&
-                    options.length > 0 &&
-                    (options[0].price <= target
+                    cheapest &&
+                    (cheapest.price <= target
                       ? " · Within budget"
                       : " · Over budget")}
                 </small>
@@ -366,7 +325,8 @@ export function Watchlist({ rows, refresh, airports }) {
                       ? t.watch_airlines.join(", ") || "All airlines"
                       : "Individual flight"}{" "}
                     · {stopSummary(savedStops(t))}
-                    {w.target ? " · Max $" + w.target : " · Any price"}
+                    {t.filters && " · " + filterLabels(t.filters).join(" · ")}
+                    {w.target ? " · Target $" + w.target : ""}
                   </small>
                   {w.status !== "ok" && (
                     <p>

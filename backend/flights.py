@@ -30,7 +30,16 @@ def option(row, args):
     numbers = [f"{leg[22][0]} {leg[22][1]}" for leg in legs]
     key = "|".join(f"{leg[3]}-{leg[6]}-{date(*leg[20])}-{number}"
                    for leg, number in zip(legs, numbers))
-    return dict(id=key, airline=" + ".join(flight[1]), code=flight[0], price=amount,
+    duration = flight[9] if len(flight) > 9 else None
+    if type(duration) is not int or duration <= 0:
+        duration = first[11] if len(legs) == 1 else None
+    waits = flight[13] if len(flight) > 13 and isinstance(flight[13], list) else []
+    layovers = []
+    for i in range(len(legs) - 1):
+        wait = waits[i] if i < len(waits) else None
+        minutes = wait[0] if isinstance(wait, list) and wait else None
+        layovers.append(minutes if type(minutes) is int and minutes >= 0 else None)
+    return dict(duration=duration, layovers=layovers, id=key, airline=" + ".join(flight[1]), code=flight[0], price=amount,
                 numbers=numbers, leave=clock(first[8]), arrive=clock(last[10]),
                 days=(date(*last[21]) - args.depart).days, via=[leg[6] for leg in legs[:-1]])
 

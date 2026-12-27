@@ -5,7 +5,7 @@ from collections import OrderedDict
 from threading import Lock
 import re
 
-from . import flights, watches
+from . import flights, watches, filters
 
 from types import SimpleNamespace
 
@@ -103,7 +103,12 @@ def watch():
         if not isinstance(names, list) or not all(isinstance(n, str) and n in available for n in names):
             return {"error": "Choose airlines from these results."}, 400
         args = SimpleNamespace(**vars(args), watch_airlines=sorted(set(names)))
-        item = watches.best_match(options, args.watch_airlines)
+        criteria = data.get("filters", {})
+        if not filters.valid(criteria):
+            return {"error": "Check your filter ranges."}, 400
+        if criteria:
+            args.filters = criteria
+        item = watches.best_match(options, args.watch_airlines, criteria)
     else:
         item = next((f for f in options if f["id"] == data["flight"]), None)
     target = data.get("target")

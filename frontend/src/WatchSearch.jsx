@@ -1,3 +1,4 @@
+import { matches, setFilters, filterLabels } from "./filters";
 import { useRef, useState } from "react";
 import { Eye, EyeOff, Check, X } from "lucide-react";
 
@@ -28,6 +29,7 @@ export function searchUrl(w) {
   for (const [key, value] of Object.entries(savedStops(t)))
     if (value !== null) q.set(key, value);
   for (const name of t.watch_airlines || []) q.append("show", name);
+  setFilters(q, t.filters || {});
   return "/results?" + q;
 }
 
@@ -36,6 +38,8 @@ export function sameSearch(w, r, names) {
     stops = savedStops(t);
   return (
     w.search &&
+    JSON.stringify(Object.entries(t.filters || {}).sort()) ===
+      JSON.stringify(Object.entries(r.filters || {}).sort()) &&
     t.origin === r.origin &&
     t.destination === r.destination &&
     t.depart === r.depart &&
@@ -62,7 +66,10 @@ export function SearchActions({
   const saved = rows?.find((w) => sameSearch(w, r, selected));
   const editing = rows?.find((w) => sameSearch(w, r, names));
   const available = [...new Set(r.fares.map((f) => f.airline))];
-  const best = r.fares.find((f) => !names.length || names.includes(f.airline));
+  const best = r.fares.find(
+    (f) =>
+      matches(f, r.filters) && (!names.length || names.includes(f.airline)),
+  );
   function open() {
     setNames(selected);
     setAmount(saved ? (saved.target ?? "") : r.target || "");
@@ -85,6 +92,7 @@ export function SearchActions({
             body: JSON.stringify({
               token: r.token,
               airlines: names,
+              filters: r.filters,
               target: amount ? Number(amount) : null,
             }),
           });
@@ -140,6 +148,9 @@ export function SearchActions({
             <small>
               {r.dateLabel} · {r.back ? "Round trip" : "One way"}
             </small>
+            {Object.keys(r.filters).length > 0 && (
+              <small>{filterLabels(r.filters).join(" · ")}</small>
+            )}
           </div>
           <b>Airlines</b>
           <div className="choices">
@@ -169,7 +180,7 @@ export function SearchActions({
             ))}
           </div>
           <label>
-            Maximum price <span className="muted">· optional</span>
+            Target price <span className="muted">· optional</span>
             <div className="field">
               $
               <input
@@ -196,8 +207,9 @@ export function SearchActions({
             )}
           </div>
           <small>
-            Every 6 hours while the app server runs, we record the lowest fare
-            and flag prices within your budget.
+            Checks the lowest matching fare every 6 hours while the server runs.
+            Your target flags deals. Shortlisted flights and sorting only affect
+            this view.
           </small>
           {error && <p role="alert">{error}</p>}
           <button className="watchButton" disabled={busy || !best}>
