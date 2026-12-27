@@ -378,3 +378,145 @@ summary {
     grid-row: 1;
   }
 }
+nav {
+  height: 56px;
+}
+h1 {
+  margin: 20px 0 14px;
+  font-size: 26px;
+}
+.panel {
+  padding: 18px 24px;
+  row-gap: 12px;
+}
+.controls {
+  gap: 12px;
+}
+.filters {
+  padding-top: 10px;
+}
+.filters > label {
+  margin-top: 8px;
+}
+.toolbar,
+.links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.toolbar {
+  margin: 10px 0;
+}
+.toolbar a,
+.links a {
+  margin: 0;
+}
+.toolbar a,
+.copy,
+summary {
+  font-size: 14px;
+  color: #215699;
+}
+.copy {
+  padding: 6px;
+  background: #e7eef9;
+}
+.routeTitle {
+  margin: 6px 0 0;
+}
+.caption {
+  font-size: 14px;
+}
+.count {
+  margin: 10px 0 0;
+  font-size: 17px;
+}
+.links {
+  justify-content: start;
+  margin-top: 4px;
+  gap: 12px;
+}
+.links a {
+  font-size: 12px;
+  text-decoration: none;
+}
+.links a:hover {
+  text-decoration: underline;
+}
+.carrier {
+  color: var(--carrier);
+}
+.option .line,
+.watch .line {
+  position: relative;
+  padding: 10px 10px 10px 20px;
+}
+.line:before {
+  content: "";
+  position: absolute;
+  inset: 12px auto 12px 7px;
+  width: 4px;
+  border-radius: 5px;
+  background: var(--carrier);
+}
+.option button {
+  padding: 10px;
+}
+.option button[aria-pressed="true"],
+.choices button[aria-pressed="true"] {
+  background: var(--carrier, #164eaf);
+  color: white;
+}
+.choices button[aria-pressed="false"] {
+  color: var(--carrier, #164eaf);
+}
+.choices {
+  margin: 9px 0;
+  gap: 6px 12px;
+}
+.watch {
+  padding: 15px;
+  margin-top: 12px;
+}
+.watch .chart {
+  margin: 5px 0;
+}
+details {
+  margin-top: 8px;
+}
+summary {
+  margin-bottom: 4px;
+}
+@media (max-width: 600px) {
+  .panel {
+    padding: 14px;
+  }
+  .toolbar a,
+  .copy {
+    font-size: 12px;
+  }
+  .option {
+    gap: 2px;
+    padding-right: 6px;
+  }
+  .option .line {
+    padding-right: 4px;
+  }
+  .line small {
+    font-size: 12px;
+  }
+  .links {
+    gap: 4px 10px;
+  }
+  .line {
+    font-size: 14px;
+  }
+  .line strong {
+    font-size: 16px;
+  }
+  .routeTitle {
+    font-size: 23px;
+  }
+}

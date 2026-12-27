@@ -1,24 +1,68 @@
 import { useState } from "react";
+import { Eye, EyeOff, Link2 } from "lucide-react";
+import { airlineLink } from "./links";
+
+export function Copy({ text, label }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <button
+      className="copy"
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(text || location.href);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1800);
+        } catch {
+          window.prompt("Copy this link", text || location.href);
+        }
+      }}
+    >
+      <Link2 size={16} />
+      {copied ? "Copied" : label}
+    </button>
+  );
+}
+
+const colors = {
+  UA: "#174cb0",
+  AA: "#007589",
+  DL: "#b31b42",
+  WN: "#6242aa",
+  F9: "#187044",
+  B6: "#123773",
+  AS: "#266f82",
+};
+function accent(code) {
+  return (
+    colors[code] ||
+    "hsl(" +
+      ([...String(code)].reduce((v, c) => v * 37 + c.charCodeAt(0), 0) % 360) +
+      " 55% 33%)"
+  );
+}
 
 const carriers = { UA: "United", AA: "American", DL: "Delta", WN: "Southwest" };
-export function Filters() {
+export function Filters({ trip }) {
   return (
     <div className="filters">
       <div className="choices">
         <b>Airlines</b>
         {Object.entries(carriers).map(([code, name]) => (
-          <label key={code}>
-            <input type="checkbox" name="airlines" value={code} />
+          <label key={code} style={{ color: accent(code) }}>
+            <input
+              type="checkbox"
+              name="airlines"
+              defaultChecked={trip.airlines.includes(code)}
+              value={code}
+            />
             {name}
           </label>
         ))}
       </div>
-      <small>
-        Leave unchecked for all airlines. You can also narrow the results below.
-      </small>
+      <small>Leave unchecked for all airlines.</small>
       <label>
-        <input type="checkbox" name="standard" /> Exclude basic economy across
-        airlines
+        <input type="checkbox" name="standard" defaultChecked={trip.standard} />{" "}
+        Exclude basic economy across airlines
       </label>
       <small>
         Seat choice may still cost extra. Check seat and refund rules before
@@ -140,18 +184,36 @@ function Timing({ result: r }) {
   );
 }
 
-function Flight({ item: f, target }) {
+function Flight({ item: f, target, trip }) {
+  const link = airlineLink(f, trip);
   return (
-    <div className="line">
+    <div className="line" style={{ "--carrier": accent(f.code) }}>
       <div>
         <b>
           {f.leave} → {f.arrive}
           {f.days > 0 ? " +" + f.days : ""}
         </b>
         <small>
-          {f.airline} · {f.numbers.join(" / ")}
+          <b className="carrier">{f.airline}</b> · {f.numbers.join(" / ")} ·{" "}
+          {f.via.length ? "Via " + f.via.join(", ") : "Nonstop"}
         </small>
-        <small>{f.via.length ? "Via " + f.via.join(", ") : "Nonstop"}</small>
+        <div className="links">
+          {link && (
+            <a
+              title={"Find " + f.numbers.join(" / ") + " on " + f.airline}
+              target="_blank"
+              rel="noreferrer"
+              href={link.href}
+            >
+              {link.label} ↗
+            </a>
+          )}
+          {f.itinerary && (
+            <a target="_blank" rel="noreferrer" href={f.itinerary}>
+              Google itinerary ↗
+            </a>
+          )}
+        </div>
       </div>
       <div className="right">
         <strong>${f.price}</strong>
@@ -160,42 +222,67 @@ function Flight({ item: f, target }) {
     </div>
   );
 }
-export function Results({ result: r, refresh }) {
-  const [selected, select] = useState("");
-  const [saved, save] = useState([]);
+export function Results({ result: r, refresh, rows }) {
+  const [selected, setSelected] = useState(
+    new URLSearchParams(location.search).get("show") || "",
+  );
+  function select(name) {
+    const url = new URL(location.href);
+    if (name) url.searchParams.set("show", name);
+    else url.searchParams.delete("show");
+    history.replaceState(null, "", url);
+    setSelected(name);
+  }
+  const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  async function watch(f) {
+  async function toggle(f, existing) {
+    setPending(true);
     try {
-      const response = await fetch("/api/watches", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          flight: f.id,
-          token: r.token,
-          target: r.target || null,
-        }),
-      });
+      const response = existing
+        ? await fetch("/api/watches/" + existing.id, { method: "DELETE" })
+        : await fetch("/api/watches", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              flight: f.id,
+              token: r.token,
+              target: r.target || null,
+            }),
+          });
       if (!response.ok) throw Error((await response.json()).error);
-      save((list) => [...list, f.id]);
-      refresh();
+      await refresh();
       setError("");
     } catch (e) {
       setError(e.message);
+    } finally {
+      setPending(false);
     }
   }
+  const matches = rows?.filter(
+    ({ trip: t }) =>
+      t.depart === r.depart &&
+      (t.back || null) === (r.back || null) &&
+      t.standard === r.standard,
+  );
   const options = r.fares?.filter((f) => !selected || selected === f.airline);
   return (
     <section aria-live="polite">
       {r.error && <p>{r.error}</p>}
       {r.url && (
-        <a target="_blank" rel="noreferrer" href={r.url}>
-          View on Google Flights ↗
-        </a>
+        <div className="toolbar">
+          <a target="_blank" rel="noreferrer" href={r.url}>
+            Google Flights ↗
+          </a>
+          <Copy text={r.url} label="Copy Google Flights link" />
+        </div>
       )}
       {options && (
         <>
-          <Timing result={r} />
-          <h2>{options.length} outbound options</h2>
+          <details>
+            <summary>Route trends and booking timing</summary>
+            <Timing result={r} />
+          </details>
+          <h2 className="count">{options.length} outbound options</h2>
           <small>
             Local times ·{" "}
             {r.back
@@ -207,6 +294,15 @@ export function Results({ result: r, refresh }) {
             {["", ...new Set(r.fares.map((f) => f.airline))].map((name) => (
               <button
                 key={name}
+                style={
+                  name
+                    ? {
+                        "--carrier": accent(
+                          r.fares.find((f) => f.airline === name).code,
+                        ),
+                      }
+                    : {}
+                }
                 aria-pressed={selected === name}
                 onClick={() => select(name)}
               >
@@ -216,17 +312,26 @@ export function Results({ result: r, refresh }) {
           </div>
           {error && <p>{error}</p>}
           <div className="card">
-            {options.map((f) => (
-              <div key={f.id} className="option">
-                <Flight item={f} target={r.target} />
-                <button
-                  disabled={saved.includes(f.id)}
-                  onClick={() => watch(f)}
-                >
-                  {saved.includes(f.id) ? "Watching" : "Watch"}
-                </button>
-              </div>
-            ))}
+            {options.map((f) => {
+              const existing = matches?.find((w) => w.item.id === f.id);
+              const label =
+                (existing ? "Stop watching " : "Watch ") +
+                f.numbers.join(" / ");
+              return (
+                <div className="option" key={f.id}>
+                  <Flight item={f} target={r.target} trip={r} />
+                  <button
+                    title={label}
+                    aria-label={label}
+                    aria-pressed={!!existing}
+                    disabled={pending || !rows}
+                    onClick={() => toggle(f, existing)}
+                  >
+                    {existing ? <EyeOff size={19} /> : <Eye size={19} />}
+                  </button>
+                </div>
+              );
+            })}
           </div>
         </>
       )}
@@ -257,7 +362,7 @@ export function Watchlist({ rows, refresh, airports }) {
       {!rows
         ? "Watchlist unavailable."
         : !rows.length
-          ? "Choose Watch beside a flight to start tracking."
+          ? "Select the eye beside a flight to start tracking."
           : rows.map((w) => {
               const { trip: t, prices: p } = w,
                 delta = p.at(-1) - p[0];
@@ -287,6 +392,7 @@ export function Watchlist({ rows, refresh, airports }) {
                   )}
                   <Flight
                     item={w.item}
+                    trip={t}
                     target={w.status === "ok" ? w.target : null}
                   />
                   <Chart prices={p} />
@@ -326,7 +432,9 @@ export function Watchlist({ rows, refresh, airports }) {
                     <a href={w.url} target="_blank" rel="noreferrer">
                       Google Flights ↗
                     </a>
-                    <button onClick={() => remove(w.id)}>Stop watching</button>
+                    <button onClick={() => remove(w.id)}>
+                      <EyeOff size={17} /> Stop watching
+                    </button>
                   </div>
                 </article>
               );
