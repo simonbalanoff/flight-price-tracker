@@ -152,6 +152,21 @@ def watch():
     return {"ok":True}
 
 
+@api.patch("/watches/<int:key>")
+def update_target(key):
+    data = request.get_json()
+    if not isinstance(data, dict) or "target" not in data:
+        return {"error": "Specify a price target."}, 400
+    target = data["target"]
+    if target is not None and (type(target) is not int or not 0 < target < 10000000):
+        return {"error": "Choose a positive whole-dollar target."}, 400
+    with closing(watches.connect()) as db, db:
+        changed = db.execute("UPDATE watches SET target=? WHERE id=?", (target, key))
+        if not changed.rowcount:
+            return {"error": "Watch no longer exists."}, 404
+    return {"ok": True}
+
+
 @api.delete("/watches/<int:key>")
 def stop(key):
     watches.remove(key)

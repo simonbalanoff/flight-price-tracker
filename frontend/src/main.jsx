@@ -1,7 +1,8 @@
 import { Travelers, Recent, Theme, remember, Skeleton } from "./HomeTools";
 import { Preferences, useAlerts } from "./FareTools";
 import { flags } from "./insights";
-import { Results, Watchlist } from "./Flights";
+import Watchlist from "./Dashboard";
+import { Results } from "./Flights";
 import { useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { DayPicker } from "react-day-picker";
@@ -106,9 +107,16 @@ function StopRange() {
 }
 
 function App() {
-  const [watching, setWatching] = useState(false);
+  const [watching, setWatching] = useState(location.hash==="#watching");
+
   const [rows, setRows] = useState(null);
   const alerts = useAlerts(rows);
+  const activeCount=rows?.filter(w=>w.status!=="ended").length||0;
+  useEffect(()=>{
+    function sync(){setWatching(location.hash==="#watching")}
+    window.addEventListener("hashchange",sync);
+    return ()=>window.removeEventListener("hashchange",sync);
+  },[]);
   const [airports, setAirports] = useState([]);
   const [route, setRoute] = useState([trip.origin, trip.destination]);
   const [round, setRound] = useState(!!trip.back);
@@ -237,7 +245,7 @@ function App() {
           </a>
           <div className="navLinks">
             <Theme />
-            <button aria-pressed={!watching} onClick={() => setWatching(false)}>
+            <button aria-pressed={!watching} onClick={() => {history.replaceState(null,"",location.pathname+location.search);setWatching(false)}}>
               <Search size={15} />
               {resultsPage ? "Results" : "Search"}
             </button>
@@ -245,11 +253,11 @@ function App() {
               aria-pressed={watching}
               onClick={() => {
                 refresh();
-                setWatching(true);
+                location.hash="watching";setWatching(true);
               }}
             >
               <Eye size={16} />
-              Watching {rows?.length > 0 && <span>{rows.length}</span>}
+              Watching {activeCount > 0 && <span>{activeCount}</span>}
             </button>
           </div>
         </nav>
@@ -315,7 +323,7 @@ function App() {
                           <input
                             type="number"
                             min="1"
-                            name="target"
+                            name="target" max="9999999"
                             defaultValue={trip.target || ""}
                             placeholder="Optional"
                           />

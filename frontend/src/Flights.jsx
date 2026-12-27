@@ -6,17 +6,16 @@ import { filterLabels } from "./filters";
 import ReturnPicker from "./ReturnPicker";
 import { useState } from "react";
 import { ResultTabs, RouteHistory, BookingWindow } from "./Trends";
-import { ArrowUpRight, EyeOff } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 
 import {
   SearchActions,
   sameSearch,
   stopSummary,
-  savedStops,
-  searchUrl,
+
 } from "./WatchSearch";
 
-function Chart({ prices }) {
+export function Chart({ prices }) {
   if (prices.length < 2) return null;
   const min = Math.min(...prices),
     span = Math.max(...prices) - min;
@@ -57,7 +56,7 @@ function todayISO() {
     .toISOString()
     .slice(0, 10);
 }
-function Timing({ result: r }) {
+export function Timing({ result: r }) {
   return (
     <>
       <RouteHistory market={r.market} />
@@ -66,7 +65,7 @@ function Timing({ result: r }) {
   );
 }
 
-function Flight({ item: f, target, trip, list, watch, rows, refresh }) {
+export function Flight({ item: f, target, trip, list, watch, rows, refresh }) {
   const googleUrl = f.itinerary || watch?.url;
   return (
     <div className="line" style={{ "--carrier": accent(f.code) }}>
@@ -121,7 +120,7 @@ export function Results({ result: r, refresh, rows }) {
   const { names: selected, filters, visible: options } = list;
   const cheapest = list.filtered[0];
   const search = { ...r, filters };
-  const [target, setTarget] = useState(r.target);
+  const [budget, setTarget] = useState(r.target);
   const [tab, setTab] = useState(() =>
     new URLSearchParams(location.search).get("tab") === "trends"
       ? "trends"
@@ -136,6 +135,7 @@ export function Results({ result: r, refresh, rows }) {
   }
   const saved = rows?.find((w) => sameSearch(w, search, selected));
 
+  const target=saved ? (saved.target??0) : budget;
   function select(names, budget = target) {
     const url = new URL(location.href);
     if (budget) url.searchParams.set("target", budget);
@@ -189,8 +189,7 @@ export function Results({ result: r, refresh, rows }) {
         <small>
           {r.cachedSeconds != null
             ? "Cached · " +
-              Math.floor(r.cachedSeconds / 60) +
-              " min old at load"
+              (r.cachedSeconds<60?"under a minute old":Math.floor(r.cachedSeconds / 60)+" min old at load")
             : "Fresh lookup"}{" "}
           · Coverage varies by airline.
         </small>
@@ -298,171 +297,6 @@ export function Results({ result: r, refresh, rows }) {
           </>
         )}
       </div>
-    </section>
-  );
-}
-
-export function Watchlist({ rows, refresh, airports, alerts }) {
-  const [error, setError] = useState(false);
-  const [focus, setFocus] = useState("Active");
-  const groups = {
-    Active: (w) => w.status !== "ended",
-    "Price drops": (w) => w.status === "ok" && w.item.price < w.prices.at(-2),
-    "Target met": (w) => w.status === "ok" && w.item.price <= w.target,
-    "Needs attention": (w) => ["missing", "failed"].includes(w.status),
-    Archived: (w) => w.status === "ended",
-  };
-  const visible = rows
-    ?.filter(groups[focus])
-    .sort((a, b) => a.trip.depart.localeCompare(b.trip.depart));
-  async function remove(id) {
-    try {
-      const res = await fetch("/api/watches/" + id, { method: "DELETE" });
-      if (!res.ok) throw Error();
-      refresh();
-      setError(false);
-    } catch {
-      setError(true);
-    }
-  }
-  return (
-    <section>
-      <div className="dashboardTitle">
-        <div>
-          <h1>Watching</h1>
-          <small>Checked every 6 hours while the server runs</small>
-        </div>
-        {alerts}
-      </div>
-      {!!rows?.length && (
-        <div className="watchGroups">
-          {Object.entries(groups).map(([label, test]) => (
-            <button
-              key={label}
-              aria-pressed={focus === label}
-              onClick={() => setFocus(label)}
-            >
-              {label} <b>{rows.filter(test).length}</b>
-            </button>
-          ))}
-        </div>
-      )}
-      {error && <p>Could not stop tracking. Try again.</p>}
-      {!rows ? (
-        "Watchlist unavailable."
-      ) : !rows.length ? (
-        "Select Watch search on a results page to track the lowest matching fare."
-      ) : !visible.length ? (
-        <p>No watches in this view.</p>
-      ) : (
-        visible.map((w) => {
-          const { trip: t, prices: p } = w,
-            delta = p.at(-1) - p.at(-2);
-          return (
-            <article className="card watch" key={w.id}>
-              <b>
-                {t.origin} {t.back ? "↔" : "→"} {t.destination} · {t.depart}
-                {t.back ? " – " + t.back : ""}
-              </b>
-              <small>
-                {w.search
-                  ? t.watch_airlines.join(", ") ||
-                    (t.airline?.length ? "Selected airlines" : "All airlines")
-                  : w.item.returnFlight
-                    ? "Exact round trip"
-                    : "Individual flight"}
-                {preferences(t) && " · " + preferences(t)} ·{" "}
-                {stopSummary(savedStops(t))}
-                {t.filters && " · " + filterLabels(t.filters).join(" · ")}
-                {w.target ? " · Target $" + w.target : ""}
-              </small>
-              {w.status !== "ok" && (
-                <p>
-                  {
-                    {
-                      ended: "Archived after departure",
-                      missing: "No matching fares in latest results",
-                      failed: "Latest check failed",
-                    }[w.status]
-                  }{" "}
-                  · Last known fare below
-                </p>
-              )}
-              <Flight
-                item={w.item}
-                watch={w}
-                trip={t}
-                target={w.status === "ok" ? w.target : null}
-              />
-              <div className="watchMetrics">
-                <div>
-                  <small>Last change</small>
-                  <b className={delta < 0 ? "saving" : ""}>
-                    {p.length < 2
-                      ? "—"
-                      : delta === 0
-                        ? "Flat"
-                        : (delta < 0 ? "−" : "+") + "$" + Math.abs(delta)}
-                  </b>
-                </div>
-                <div>
-                  <small>Lowest</small>
-                  <b>${Math.min(...p)}</b>
-                </div>
-                <div>
-                  <small>Since start</small>
-                  <b>
-                    {p.length < 2
-                      ? "—"
-                      : p[0] === w.item.price
-                        ? "Flat"
-                        : (p[0] > w.item.price ? "−" : "+") +
-                          "$" +
-                          Math.abs(p[0] - w.item.price)}
-                  </b>
-                </div>
-                <Chart prices={p} />
-              </div>
-              {w.status === "ok" && (
-                <Advice
-                  price={w.item.price}
-                  history={p.slice(0, -1)}
-                  depart={t.depart}
-                  target={w.target}
-                />
-              )}
-
-              <small>
-                {p.length} {p.length === 1 ? "fare check" : "fare checks"} ·
-                Last seen {new Date(w.seen * 1000).toLocaleString()}
-              </small>
-              {(w.market || (t.back && t.depart >= todayISO())) && (
-                <details>
-                  <summary>Route trends and booking timing</summary>
-                  <Timing
-                    result={{
-                      ...t,
-                      market: w.market,
-                      us:
-                        airports.find((a) => a.code === t.origin)?.country ===
-                        "US",
-                      domestic:
-                        airports.find((a) => a.code === t.destination)
-                          ?.country === "US",
-                    }}
-                  />
-                </details>
-              )}
-              <div className="choices">
-                <a href={searchUrl(w)}>View results →</a>
-                <button onClick={() => remove(w.id)}>
-                  <EyeOff size={17} /> Stop watching
-                </button>
-              </div>
-            </article>
-          );
-        })
-      )}
     </section>
   );
 }
