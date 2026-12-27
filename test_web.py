@@ -91,3 +91,19 @@ class WebTests(unittest.TestCase):
                 fetch.return_value = ([aa], None)
                 watches.check_due()
                 self.assertEqual(watches.listing()[0]["status"], "missing")
+
+    @patch("track.save")
+    @patch("backend.flights.fetch")
+    def test_returns_require_selected_outbound_and_use_combined_price(self, fetch, save):
+        out = dict(id="UA1", price=283, airline="United", segments=[["ORD", "2099-02-12", "DEN", "UA", "1"]])
+        fetch.return_value = ([out], None)
+        first = self.client.post("/api/search", json=self.trip).json
+        body = {"token": first["token"], "flight": "UA1"}
+        self.assertEqual(self.client.post("/api/returns", json=body).status_code, 400)
+        result = self.client.post("/api/search", json=dict(self.trip, back="2099-02-16")).json
+        body["token"] = result["token"]
+        self.assertEqual(self.client.post("/api/returns", json=dict(body, flight="xx")).status_code, 404)
+        fetch.return_value = ([dict(id="UA2", price=297)], None)
+        response = self.client.post("/api/returns", json=body)
+        self.assertEqual(response.json["returns"][0]["price"], 297)
+        self.assertEqual(fetch.call_args.kwargs["outbound"], out)

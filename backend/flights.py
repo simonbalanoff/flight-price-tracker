@@ -1,8 +1,11 @@
 """Adapter for the two outbound groups in Google Flights' embedded data."""
 import json
-from .links import itinerary
+from .links import itinerary, selected_legs
+from types import SimpleNamespace
+from urllib.parse import parse_qsl, urlsplit
+from fast_flights.querying import Query
 from track import accepts_stops
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from statistics import median
 
 from fast_flights.fetcher import fetch_flights_html
@@ -51,8 +54,23 @@ def insights(payload, args):
                 trend=median(prices[-7:])-median(prices[-14:-7]) if len(prices)>=14 else None)
 
 
-def fetch(query, args):
-    html = fetch_flights_html(query)
+class ReturnQuery(Query):
+    """Send the selected outbound and its fare reference through the normal search."""
+    def __init__(self, url):
+        self.selection = dict(parse_qsl(urlsplit(url).query))
+
+    def params(self):
+        return self.selection
+
+
+def fetch(query, args, *, outbound=None):
+    criteria = args
+    request = query
+    if outbound:
+        request = ReturnQuery(outbound["itinerary"])
+        criteria = SimpleNamespace(**{**vars(args), "origin": args.destination,
+                                      "destination": args.origin, "depart": args.back})
+    html = fetch_flights_html(request)
     script = LexborHTMLParser(html).css_first(r"script.ds\:1")
     if not script:
         raise ValueError("Missing flights data")
@@ -62,10 +80,19 @@ def fetch(query, args):
     for group in payload[2:4]:
         for row in (group and group[0]) or []:
             try:
-                item = option(row, args)
+                item = option(row, criteria)
             except (TypeError, IndexError, ValueError, KeyError):
                 continue
             if item and (item["id"] not in found or item["price"] < found[item["id"]]["price"]):
-                item["itinerary"] = itinerary(query, row[0][2], row[1][1] if len(row[1]) > 1 else None)
+                if outbound:
+                    arrived = args.depart + timedelta(days=outbound["days"])
+                    if args.back < arrived or (args.back == arrived and item["leave"] <= outbound["arrive"]):
+                        continue
+                legs = row[0][2]
+                if args.back and not outbound:
+                    item["segments"] = selected_legs(legs)
+                item["itinerary"] = itinerary(
+                    query, legs, row[1][1] if len(row[1]) > 1 else None,
+                    outbound=outbound["segments"] if outbound else None)
                 found[item["id"]] = item
-    return sorted(found.values(), key=lambda f: f["price"]), insights(payload, args)
+    return sorted(found.values(), key=lambda f: f["price"]), None if outbound else insights(payload, args)

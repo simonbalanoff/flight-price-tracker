@@ -901,3 +901,58 @@ dialog .watchButton {
     padding: 0 11px;
   }
 }
+.links .chooseReturn {
+  background: #e7f0fe;
+  color: #164fae;
+  font-size: 13px;
+  padding: 8px 12px;
+  white-space: nowrap;
+}
+.links .chooseReturn:hover {
+  background: #d7e7ff;
+}
+.returnDialog {
+  width: min(540px, 95vw);
+  font-size: 15px;
+}
+.returnList {
+  margin-top: 12px;
+  max-height: 48dvh;
+  overflow: auto;
+}
+.returnList a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 18px;
+  width: 100%;
+  margin: 0;
+  padding: 12px 6px;
+  color: #142842;
+  border-top: 1px solid #e5ebf2;
+  font-size: 14px;
+  text-decoration: none;
+}
+.returnList a:hover,
+.returnList a:focus-visible {
+  background: #f2f7ff;
+}
+.returnList a svg {
+  color: #1766dc;
+}
+.returnList a small {
+  font-size: 12px;
+}
+.returnDialog .tripRecap {
+  margin: 12px 0;
+}
+.returnList .right {
+  min-width: 0;
+}
+@media (max-width: 600px) {
+  .returnList a {
+    padding: 10px 2px;
+    gap: 6px;
+  }
+  .returnList a svg {
+    display: block;
+  }
+}

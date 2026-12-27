@@ -117,3 +117,52 @@ def watch():
 def stop(key):
     watches.remove(key)
     return {"ok":True}
+
+
+def selected_flight():
+    data = request.get_json()
+    if not isinstance(data, dict) or not isinstance(data.get("token"), str):
+        return {"error": "Invalid search."}, 400
+    with cache_lock:
+        cached = recent.get(data["token"])
+    if not cached or monotonic() - cached[0] > 1800:
+        return {"error": "Search expired."}, 410
+    _, args, options, _ = cached
+    item = next((f for f in options if f["id"] == data.get("flight")), None)
+    if not item:
+        return {"error": "Unknown flight."}, 404
+    return (args, item), None
+
+
+@api.post("/returns")
+def return_options():
+    selection, error = selected_flight()
+    if error:
+        return selection, error
+    args, item = selection
+    if not args.back or not item.get("segments"):
+        return {"error": "Choose a round-trip outbound flight."}, 400
+    try:
+        returns, _ = flights.fetch(track.make_query(args), args, outbound=item)
+    except Exception:
+        return {"error": "Couldn’t load return flights. Try again or continue on Google Flights."}, 502
+    return {"returns": returns}, 200, {"Cache-Control": "no-store"}
+
+
+@api.post("/booking")
+def booking_link():
+    from . import booking
+    selection, error = selected_flight()
+    if error:
+        return selection, error
+    args, item = selection
+    direct = None
+    if not args.back:
+        try:
+            direct = booking.resolve(item)
+        except Exception:
+            # Do not log transient airline URLs or prevent the normal booking link.
+            current_app.logger.warning("Booking lookup unavailable")
+    return {"direct": direct if booking.united_destination(direct) else None}, 200, {
+        "Cache-Control": "no-store"
+    }

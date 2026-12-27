@@ -26,12 +26,16 @@ def message(field, data):
     return varint((field << 3) | 2) + varint(len(data)) + data
 
 
+def selected_legs(legs):
+    return [(leg[3], "%04d-%02d-%02d" % tuple(leg[20]), leg[6], leg[22][0], str(leg[22][1]))
+            for leg in legs]
+
+
 def direction(segment, legs):
     data = message(2, segment.date)
-    for leg in legs:
-        code, number = leg[22][:2]
-        selected = (message(1, leg[3]) + message(2, "%04d-%02d-%02d" % tuple(leg[20]))
-                    + message(3, leg[6]) + message(5, code) + message(6, str(number)))
+    for origin, day, destination, code, number in legs:
+        selected = (message(1, origin) + message(2, day) + message(3, destination)
+                    + message(5, code) + message(6, number))
         data += message(4, selected)
     if segment.HasField("max_stops"):
         data += integer(5, segment.max_stops)
@@ -44,14 +48,16 @@ def encoded(data):
     return urlsafe_b64encode(data).decode().rstrip("=")
 
 
-def itinerary(query, legs, fare_token=None):
+def itinerary(query, legs, fare_token=None, *, outbound=None):
     info = query.pb()
     one_way = len(info.data) == 1
-    data = integer(1, 28) + integer(2, 2) + direction(info.data[0], legs)
+    chosen = selected_legs(legs)
+    complete = one_way or outbound is not None
+    data = integer(1, 28) + integer(2, 2) + direction(info.data[0], outbound or chosen)
     if not one_way:
-        data += direction(info.data[1], [])
+        data += direction(info.data[1], chosen if complete else [])
     data += integer(8, 1) + integer(9, info.seat) + integer(14, 1)
-    if one_way:
+    if complete:
         data += message(16, integer(1, 2**64 - 1))
     data += integer(19, info.trip)
     params = {"tfs": encoded(data)}
@@ -59,5 +65,5 @@ def itinerary(query, legs, fare_token=None):
     if isinstance(fare_token, str) and fare_token:
         params["tfu"] = encoded(message(1, fare_token) + message(2, integer(1, 0)) + message(4, b""))
     params.update(hl=query.language, curr=query.currency)
-    page = "booking" if one_way else "search"
+    page = "booking" if complete else "search"
     return "https://www.google.com/travel/flights/" + page + "?" + urlencode(params)

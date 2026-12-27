@@ -15,13 +15,20 @@ export function airlineLink(f, trip) {
   let url;
   switch (code) {
     case "UA":
+      // United sometimes interprets a one-way results URL as a round trip.
+      if (!back)
+        return {
+          href: "https://www.united.com/en/us/book-flight/united-reservations",
+          label: "United booking form",
+        };
+
       url = new URL("https://www.united.com/en/us/fsr/choose-flights");
       url.search = new URLSearchParams({
         f: origin,
         t: destination,
         d: depart,
-        ...(back ? { r: back } : {}),
-        tt: back ? "1" : "0",
+        r: back,
+        tt: "1",
         sc: 7,
         px: 1,
         taxng: 1,

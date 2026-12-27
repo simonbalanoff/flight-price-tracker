@@ -1,3 +1,4 @@
+import ReturnPicker from "./ReturnPicker";
 import { useState } from "react";
 import { ResultTabs, RouteHistory, BookingWindow } from "./Trends";
 import { EyeOff } from "lucide-react";
@@ -79,8 +80,57 @@ function Timing({ result: r }) {
   );
 }
 
-function Flight({ item: f, target, trip }) {
+function Flight({ item: f, target, trip, airlines, watch }) {
   const link = airlineLink(f, trip);
+  async function openBooking(event) {
+    // Modified clicks and older watch entries still have a normal link.
+    if (
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey ||
+      !trip.token ||
+      trip.back ||
+      f.code !== "UA"
+    )
+      return;
+    const tab = window.open("about:blank", "_blank");
+    if (!tab) return;
+    event.preventDefault();
+    tab.opener = null;
+    tab.document.title = "Checking booking options";
+    tab.document.body.style.cssText =
+      "font:16px system-ui;color:#142842;padding:5vw";
+    tab.document.body.textContent =
+      "Checking United for " + f.numbers.join(" / ") + "… ";
+    const fallback = tab.document.createElement("a");
+    fallback.href = f.itinerary;
+    fallback.textContent = "Open Google Flights now";
+    fallback.rel = "noreferrer";
+    tab.document.body.append(fallback);
+    const controller = new AbortController();
+    tab.addEventListener("pagehide", () => controller.abort(), { once: true });
+    const timer = setTimeout(() => controller.abort("timeout"), 14000);
+    let direct;
+    try {
+      const res = await fetch("/api/booking", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: trip.token, flight: f.id }),
+        signal: controller.signal,
+      });
+      if (res.ok) direct = (await res.json()).direct;
+    } catch {
+      // Keep the original itinerary available if the backend is offline.
+    } finally {
+      clearTimeout(timer);
+    }
+    if (
+      !tab.closed &&
+      (!controller.signal.aborted || controller.signal.reason === "timeout")
+    )
+      tab.location.replace(direct || f.itinerary);
+  }
   return (
     <div className="line" style={{ "--carrier": accent(f.code) }}>
       <div>
@@ -93,25 +143,38 @@ function Flight({ item: f, target, trip }) {
           {f.via.length ? "Via " + f.via.join(", ") : "Nonstop"}
         </small>
         <div className="links">
-          {link && (
-            <a
-              title={"Find " + f.numbers.join(" / ") + " on " + f.airline}
-              target="_blank"
-              rel="noreferrer"
-              href={link.href}
-            >
-              {link.label} ↗
-            </a>
+          {trip.back && trip.token ? (
+            <ReturnPicker
+              trip={trip}
+              outbound={f}
+              target={target}
+              airlines={airlines}
+            />
+          ) : trip.back && watch ? (
+            <a href={searchUrl(watch)}>Choose flights →</a>
+          ) : (
+            f.itinerary && (
+              <a
+                target="_blank"
+                rel="noreferrer"
+                href={f.itinerary}
+                onClick={openBooking}
+              >
+                Booking options ↗
+              </a>
+            )
           )}
-          {f.itinerary && (
-            <a target="_blank" rel="noreferrer" href={f.itinerary}>
-              Google itinerary ↗
+          {link && (
+            <a target="_blank" rel="noreferrer" href={link.href}>
+              {link.label} ↗
             </a>
           )}
         </div>
       </div>
       <div className="right">
-        <strong>${f.price}</strong>
+        <strong>
+          {trip.back ? "From " : ""}${f.price}
+        </strong>
         {target >= f.price && <small>Target met</small>}
       </div>
     </div>
@@ -206,7 +269,7 @@ export function Results({ result: r, refresh, rows }) {
         <small className="resultCount">
           Local times ·{" "}
           {r.back
-            ? "Estimated round-trip total, return not fixed"
+            ? "From prices for round trips · Choose a return for the total"
             : "One-way fares"}
         </small>
         {!options.length && (
@@ -218,7 +281,7 @@ export function Results({ result: r, refresh, rows }) {
         <div className="card">
           {options.map((f) => (
             <div className="option" key={f.id}>
-              <Flight item={f} target={target} trip={r} />
+              <Flight item={f} target={target} trip={r} airlines={selected} />
             </div>
           ))}
         </div>
@@ -319,6 +382,7 @@ export function Watchlist({ rows, refresh, airports }) {
                   )}
                   <Flight
                     item={w.item}
+                    watch={w}
                     trip={t}
                     target={w.status === "ok" ? w.target : null}
                   />
