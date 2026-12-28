@@ -1,5 +1,6 @@
 """Adapter for the two outbound groups in Google Flights' embedded data."""
 import json
+import logging
 import time
 from .links import itinerary, selected_legs
 from types import SimpleNamespace
@@ -21,6 +22,8 @@ def fetch_flights_html(query):
     response = client.get(URL, params=query.params())
     if response.status_code != 200:
         raise RuntimeError(f"Flight provider returned HTTP {response.status_code}")
+    if response.text and ("unusual traffic" in response.text.lower() or "/sorry/" in str(response.url)):
+        raise RuntimeError("Provider traffic restriction")
     return response.text
 
 
@@ -129,6 +132,10 @@ def _lookup(query, args, outbound):
         raise ValueError("Missing flights data")
     data = script.text().split("data:", 1)[1].rsplit(",", 1)[0]
     payload = json.loads(data.removesuffix("errorHasStatus: true").rstrip(","))
+    if not isinstance(payload, list) or len(payload)<4:
+        logging.warning("Fare response incomplete (status flag=%s, page bytes=%d)",
+                        "errorHasStatus" in data, len(html))
+        raise ValueError("Incomplete flight data")
     found = {}
     malformed = 0
     for group in payload[2:4]:

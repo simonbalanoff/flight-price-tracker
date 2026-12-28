@@ -168,9 +168,13 @@ function App({ airports, airportError, rows, refresh }) {
   const [toast, setToast] = useState(() =>
     location.pathname === "/" ? sessionStorage.getItem("searchError") : null,
   );
+  const [fallbackUrl] = useState(() =>
+    sessionStorage.getItem("searchFallback"),
+  );
   useEffect(() => {
     if (!toast) return;
     sessionStorage.removeItem("searchError");
+    sessionStorage.removeItem("searchFallback");
     const clear = () => setToast(null);
     const escape = (e) => {
       if (e.key === "Escape") clear();
@@ -187,7 +191,7 @@ function App({ airports, airportError, rows, refresh }) {
   useEffect(() => {
     if (!resultsPage) return;
     const controller = new AbortController();
-    function failed(message) {
+    function failed(message, url) {
       if (controller.signal.aborted) return;
       if (user && onWatchPage()) {
         history.replaceState(null, "", "/#watching");
@@ -197,6 +201,8 @@ function App({ airports, airportError, rows, refresh }) {
       const query = new URLSearchParams(location.search);
       query.delete("fresh");
       query.delete("tab");
+      if (url?.startsWith("https://www.google.com/travel/flights?"))
+        sessionStorage.setItem("searchFallback", url);
       sessionStorage.setItem("searchError", message);
       navigate("/?" + query, true);
     }
@@ -221,6 +227,7 @@ function App({ airports, airportError, rows, refresh }) {
         if (!response.ok || !data.fares?.length)
           return failed(
             data.error || "No flights found. Try changing your search.",
+            data.url,
           );
         if (params.has("fresh")) {
           params.delete("fresh");
@@ -313,7 +320,14 @@ function App({ airports, airportError, rows, refresh }) {
       <main id="content" tabIndex={-1}>
         {toast && !watching && (
           <div className="searchToast" role="alert">
-            <span>{toast}</span>
+            <span>
+              {toast}
+              {fallbackUrl && (
+                <a href={fallbackUrl} target="_blank" rel="noreferrer">
+                  Open this search on Google Flights
+                </a>
+              )}
+            </span>
             <button aria-label="Dismiss error" onClick={() => setToast(null)}>
               ×
             </button>

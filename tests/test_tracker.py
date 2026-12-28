@@ -1,4 +1,5 @@
 """Offline checks using temporary accounts and a simulated SMTP server."""
+import os
 import re
 import time
 from contextlib import closing
@@ -23,6 +24,7 @@ def sign_up(client, email="owner@example.test", code=None):
 
 class Accounts(TestCase):
     def setUp(self):
+        self.enterContext(patch.dict(os.environ, DATABASE_URL="", VERCEL=""))
         folder = TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.enterContext(patch.object(track, "DATABASE", Path(folder.name)/"account.db"))
@@ -100,6 +102,7 @@ class Accounts(TestCase):
 
 class EmailUpdates(TestCase):
     def setUp(self):
+        self.enterContext(patch.dict(os.environ, DATABASE_URL="", VERCEL=""))
         folder = TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.enterContext(patch.object(track, "DATABASE", Path(folder.name)/"mail.db"))

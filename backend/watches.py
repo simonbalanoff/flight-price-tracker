@@ -1,6 +1,6 @@
 import json
 import logging
-import sqlite3
+from .database import connect, serialize, departure
 import threading
 import time
 from contextlib import closing
@@ -13,15 +13,6 @@ from . import flights, filters, alerts
 
 INTERVAL = 6 * 3600
 lock = threading.Lock()
-
-
-def connect():
-    db = sqlite3.connect(track.DATABASE)
-    db.row_factory = sqlite3.Row
-    from .schema import migrate
-    migrate(db)
-    db.execute("PRAGMA foreign_keys=ON")
-    return db
 
 
 def unpack(trip):
@@ -58,10 +49,11 @@ def add(args, item, target, market, *, owner, search=False):
     flight = "*" if search else item["id"]
     trip = json.dumps(vars(args), default=str, sort_keys=True)
     with closing(connect()) as db, db:
-        cursor = db.execute("INSERT OR IGNORE INTO watches(trip,flight,target,owner) VALUES (?,?,?,?)",
+        cursor = db.execute("INSERT INTO watches(trip,flight,target,owner) VALUES (?,?,?,?) ON CONFLICT DO NOTHING RETURNING id",
                             (trip, flight, target, owner))
-        if cursor.rowcount:
-            observe(db, cursor.lastrowid, item, market, "ok")
+        inserted = cursor.fetchone()
+        if inserted:
+            observe(db, inserted[0], item, market, "ok")
         else:
             previous = db.execute("SELECT id,archived FROM watches WHERE trip=? AND flight=? AND owner=?",
                                   (trip, flight, owner)).fetchone()
@@ -94,9 +86,9 @@ def listing(owner):
 
 def archive(key, owner, archived):
     with closing(connect()) as db, db:
-        changed = db.execute("""UPDATE watches SET archived=? WHERE id=? AND owner=?
-                              AND json_extract(trip,'$.depart') >= ?""",
-                             (archived, key, owner, date.today().isoformat()))
+        changed = db.execute(f"""UPDATE watches SET archived=? WHERE id=? AND owner=?
+                              AND {departure(db)} >= ?""",
+                             (int(archived), key, owner, date.today().isoformat()))
         if changed.rowcount and archived:
             db.execute("DELETE FROM mail_queue WHERE watch=?", (key,))
         return changed.rowcount
@@ -104,6 +96,7 @@ def archive(key, owner, archived):
 
 def remove(key, owner):
     with closing(connect()) as db, db:
+        db.execute("DELETE FROM mail_rules WHERE watch=? AND owner=?", (key,owner))
         return db.execute("DELETE FROM watches WHERE id=? AND owner=?", (key, owner)).rowcount
 
 
@@ -115,14 +108,15 @@ def search_group(row):
     return json.dumps(trip, sort_keys=True)
 
 
-def check_due():
+def check_due(limit=None):
     with lock, closing(connect()) as db:
         # Skip archived rows and recheck interrupted lookups sooner than valid results.
         now = time.time()
-        due = db.execute("""SELECT * FROM watches WHERE archived=0 AND json_extract(trip,'$.depart') >= ?
-                            AND (checked<=? OR (status='failed' AND checked<=?)) ORDER BY trip""",
+        due = db.execute(f"""SELECT * FROM watches WHERE archived=0 AND {departure(db)} >= ?
+                            AND (checked<=? OR (status='failed' AND checked<=?)) ORDER BY checked, id""",
                          (date.today().isoformat(), now - INTERVAL, now - 3600)).fetchall()
-        check_rows(db, due)
+        check_rows(db, due[:limit])
+        return len(due[:limit])
 
 
 def refresh(key, owner):
@@ -130,8 +124,8 @@ def refresh(key, owner):
         if not lock.acquire(blocking=False):
             return {"error": "A fare check is in progress. Try again shortly."}, 409
         try:
-            row = db.execute("""SELECT * FROM watches WHERE id=? AND owner=? AND archived=0
-                                AND json_extract(trip,'$.depart') >= ?""",
+            row = db.execute(f"""SELECT * FROM watches WHERE id=? AND owner=? AND archived=0
+                                AND {departure(db)} >= ?""",
                              (key, owner, date.today().isoformat())).fetchone()
             if not row:
                 return {"error": "Active watch not found."}, 404
@@ -183,9 +177,10 @@ def check_rows(db, rows):
             else:
                 item = items.get(row["flight"])
             with db:
-                db.execute("BEGIN IMMEDIATE")
+                serialize(db)
                 current = db.execute("SELECT * FROM watches WHERE id=?", (row["id"],)).fetchone()
-                if not current or current["archived"] or args.depart < date.today():
+                if (not current or current["archived"] or current["checked"] != row["checked"]
+                        or args.depart < date.today()):
                     continue
                 if item:
                     alerts.enqueue(db, current, item, int(time.time()))

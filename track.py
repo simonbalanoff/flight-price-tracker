@@ -1,7 +1,7 @@
 """Check Google Flights once and compare with local fare history."""
 import argparse
 import re
-import sqlite3
+from backend.database import connect
 from datetime import date, datetime, timezone
 from pathlib import Path
 from urllib.parse import urlencode
@@ -64,13 +64,8 @@ DATABASE = Path(__file__).with_name("fares.sqlite3")
 
 
 def history(owner=1):
-    if not DATABASE.exists():
-        return []
-    db = sqlite3.connect(DATABASE)
+    db = connect()
     try:
-        db.row_factory = sqlite3.Row
-        if not db.execute("SELECT 1 FROM sqlite_master WHERE name='fares'").fetchone():
-            return []
         return [dict(row) for row in db.execute("""
             SELECT checked_utc, search, MIN(usd) AS price, COUNT(*) AS airlines
             FROM fares WHERE owner=? GROUP BY checked_utc, search ORDER BY checked_utc DESC LIMIT 50
@@ -80,8 +75,6 @@ def history(owner=1):
 
 
 def record(db, search, fares, owner=1):
-    from backend.schema import migrate
-    migrate(db)
     changes = {}
     checked = datetime.now(timezone.utc).isoformat()
     with db:
@@ -90,7 +83,7 @@ def record(db, search, fares, owner=1):
                 "SELECT usd FROM fares WHERE search=? AND airline=? AND owner=? ORDER BY rowid DESC LIMIT 1",
                 (search, name, owner)).fetchone()
             changes[name] = price - previous[0] if previous else None
-            db.execute("INSERT INTO fares VALUES (?, ?, ?, ?, ?)", (checked, search, name, price, owner))
+            db.execute("INSERT INTO fares(checked_utc,search,airline,usd,owner) VALUES (?, ?, ?, ?, ?)", (checked, search, name, price, owner))
     return changes
 
 
@@ -114,7 +107,7 @@ def prepare(args):
 
 
 def save(search, fares, owner=1):
-    db = sqlite3.connect(DATABASE)
+    db = connect()
     try:
         return record(db, search, fares, owner)
     finally:

@@ -1,9 +1,8 @@
 from datetime import date
 from uuid import uuid4
-from time import monotonic
-from collections import OrderedDict
-from threading import Lock
+from . import snapshots
 import re
+from .database import serialize
 import json
 
 from . import flights, watches, filters, cache
@@ -16,9 +15,6 @@ from flask import Blueprint, Response, request, current_app, g
 
 import track
 
-recent = OrderedDict()
-return_sets = OrderedDict()
-cache_lock = Lock()
 api = Blueprint("api", __name__)
 airports = airportsdata.load("IATA")
 
@@ -89,7 +85,7 @@ def search():
             age = None
     except Exception:
         current_app.logger.exception("Google Flights lookup failed")
-        return {"error": "Couldn’t load fares. Try Google Flights directly.", "url": url}, 502
+        return {"error": "Google Flights didn’t return fare data. Please try again later.", "url": url}, 502
     if not options:
         return {"error": "No fares returned for these dates and stops. Try nearby dates or widen your search.", "url": url}
     if data.get("preview") is True:
@@ -106,15 +102,14 @@ def search():
         with closing(watches.connect()) as db, db:
             label = origin + (" ↔ " if back else " → ") + dest
             dates = str(depart) + (" – " + str(back) if back else "")
-            db.execute("INSERT OR REPLACE INTO recent_searches VALUES(?,?,?,?,?)",
+            serialize(db)
+            db.execute('DELETE FROM recent_searches WHERE "user"=? AND url=?', (g.uid, clean))
+            db.execute('INSERT INTO recent_searches("user",url,label,dates,depart) VALUES(?,?,?,?,?)',
                        (g.uid, clean, label, dates, str(depart)))
-            db.execute("""DELETE FROM recent_searches WHERE user=? AND rowid NOT IN
-                       (SELECT rowid FROM recent_searches WHERE user=? ORDER BY rowid DESC LIMIT 6)""",(g.uid,g.uid))
+            db.execute("""DELETE FROM recent_searches WHERE \"user\"=? AND rowid NOT IN
+                       (SELECT rowid FROM recent_searches WHERE \"user\"=? ORDER BY rowid DESC LIMIT 6)""",(g.uid,g.uid))
     token = uuid4().hex
-    with cache_lock:
-        recent[g.uid, token] = (monotonic(), args, options, market)
-        if len(recent)>32:
-            recent.popitem(last=False)
+    snapshots.save(g.uid, token, (vars(args), options, market))
     return dict(url=url, cachedSeconds=age, fares=options, market=market, token=token,
                 domestic=airports[origin]["country"]==airports[dest]["country"]=="US",
                 us=airports[origin]["country"]=="US")
@@ -124,10 +119,10 @@ def search():
 def recent_searches():
     with closing(watches.connect()) as db, db:
         if request.method == "DELETE":
-            db.execute("DELETE FROM recent_searches WHERE user=?", (g.uid,))
+            db.execute("DELETE FROM recent_searches WHERE \"user\"=?", (g.uid,))
             return {"ok": True}
         return [dict(row) for row in db.execute(
-            "SELECT url,label,dates,depart FROM recent_searches WHERE user=? ORDER BY rowid DESC", (g.uid,))]
+            "SELECT url,label,dates,depart FROM recent_searches WHERE \"user\"=? ORDER BY rowid DESC", (g.uid,))]
 
 
 @api.get("/history")
@@ -145,17 +140,15 @@ def watch():
     data = request.get_json()
     if not isinstance(data,dict) or not isinstance(data.get("token"), str):
         return {"error":"Invalid search."},400
-    with cache_lock:
-        cached = recent.get((g.uid, data["token"]))
-    if not cached or monotonic()-cached[0]>1800:
+    cached = snapshots.load(g.uid, data["token"])
+    if not cached:
         return {"error":"Please refresh this search before watching."},409
-    _, args, options, market = cached
+    args, options, market = cached
     search = "flight" not in data
     if "returnId" in data:
         if search or not args.back:
             return {"error": "Choose both flights."}, 400
-        with cache_lock:
-            returns = return_sets.get((g.uid, data["token"], data["flight"])) if isinstance(data["flight"], str) else None
+        returns = snapshots.load(g.uid, data["token"], data["flight"]) if isinstance(data["flight"], str) else None
         out = next((f for f in options if f["id"] == data["flight"]), None)
         inbound = next((f for f in returns or [] if f["id"] == data["returnId"]), None)
         if not out or not inbound:
@@ -219,11 +212,10 @@ def selected_flight():
     data = request.get_json()
     if not isinstance(data, dict) or not isinstance(data.get("token"), str):
         return {"error": "Invalid search."}, 400
-    with cache_lock:
-        cached = recent.get((g.uid, data["token"]))
-    if not cached or monotonic() - cached[0] > 1800:
+    cached = snapshots.load(g.uid, data["token"])
+    if not cached:
         return {"error": "Search expired."}, 410
-    _, args, options, _ = cached
+    args, options, _ = cached
     item = next((f for f in options if f["id"] == data.get("flight")), None)
     if not item:
         return {"error": "Unknown flight."}, 404
@@ -243,10 +235,7 @@ def return_options():
         returns, _, _ = cache.lookup(key, track.make_query(args), args, outbound=item)
     except Exception:
         return {"error": "Couldn’t load return flights. Try again or continue on Google Flights."}, 502
-    with cache_lock:
-        return_sets[key] = returns
-        if len(return_sets) > 64:
-            return_sets.popitem(last=False)
+    snapshots.save(g.uid, key[1], returns, item["id"])
     return {"returns": returns}, 200, {"Cache-Control": "no-store"}
 
 

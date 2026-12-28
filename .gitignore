@@ -11,3 +11,5 @@ mail.toml*
 *.pem
 *.key
 .DS_Store
+
+.vercel/

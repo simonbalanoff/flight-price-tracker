@@ -1,4 +1,5 @@
 """Local, invitation-only accounts with revocable browser sessions."""
+from .database import serialize, hosted
 import hashlib
 import re
 import secrets
@@ -24,7 +25,7 @@ def invite(db, owner=False):
     code = secrets.token_urlsafe(24)
     expires = int(time.time()) + (1800 if owner else 7 * 86400)
     db.execute("DELETE FROM invitations WHERE expires<=? OR owner=1", (time.time(),))
-    db.execute("INSERT INTO invitations VALUES (?,?,?)", (digest(code), expires, owner))
+    db.execute("INSERT INTO invitations VALUES (?,?,?)", (digest(code), expires, int(owner)))
     return code
 
 
@@ -43,7 +44,7 @@ def identify():
     cookie = request.cookies.get(COOKIE)
     if cookie:
         with closing(watches.connect()) as db:
-            row = db.execute("""SELECT u.* FROM users u JOIN sessions s ON u.id=s.user
+            row = db.execute("""SELECT u.* FROM users u JOIN sessions s ON u.id=s."user"
                                 WHERE s.token=? AND s.expires>?""",
                              (digest(cookie), time.time())).fetchone()
             if row:
@@ -106,12 +107,12 @@ def authenticate():
     if not valid_password(password):
         return {"error": "Use a password with 11 to 256 characters."}, 400
     with closing(watches.connect()) as db, db:
-        db.execute("BEGIN IMMEDIATE")
+        serialize(db)
         db.execute("DELETE FROM attempts WHERE stamp<?", (time.time()-600,))
         ip = request.remote_addr or "local"
         if db.execute("SELECT COUNT(*) FROM attempts WHERE ip=?", (ip,)).fetchone()[0] >= 12:
             return {"error": "Too many attempts. Try again in 10 minutes."}, 429
-        attempt = db.execute("INSERT INTO attempts VALUES (?,?)", (ip, time.time())).lastrowid
+        attempt = db.execute("INSERT INTO attempts(ip,stamp) VALUES (?,?) RETURNING rowid", (ip, time.time())).fetchone()[0]
         row = db.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
         if request.path.endswith("/register"):
             code = data.get("code")
@@ -125,8 +126,8 @@ def authenticate():
                 return {"error": "Invalid or expired invitation."}, 400
             if row:
                 return {"error": "This email already has an account. Sign in instead."}, 409
-            uid = db.execute("INSERT INTO users(email,password) VALUES (?,?)",
-                             (email, generate_password_hash(password))).lastrowid
+            uid = db.execute("INSERT INTO users(email,password) VALUES (?,?) RETURNING id",
+                             (email, generate_password_hash(password))).fetchone()[0]
             db.execute("DELETE FROM invitations WHERE token=?", (key,))
         else:
             if not row or not check_password_hash(row["password"], password):
@@ -179,11 +180,11 @@ def password():
         token = digest(request.cookies.get(COOKIE, ""))
         updated = db.execute("""UPDATE users SET password=? WHERE id=? AND password=?
                               AND EXISTS (SELECT 1 FROM sessions
-                                          WHERE token=? AND user=? AND expires>?)""",
+                                          WHERE token=? AND \"user\"=? AND expires>?)""",
                              (hashed, g.uid, g.user["password"], token, g.uid, time.time()))
         if not updated.rowcount:
             return {"error": "Please sign in again."}, 401
-        db.execute("DELETE FROM sessions WHERE user=?", (g.uid,))
+        db.execute("DELETE FROM sessions WHERE \"user\"=?", (g.uid,))
         db.execute("DELETE FROM account_links WHERE email=?", (g.user["email"],))
         return sign_in(db, g.uid)
 
@@ -232,12 +233,12 @@ def request_link():
     now = int(time.time())
     token = secrets.token_urlsafe(32)
     with closing(watches.connect()) as db, db:
-        db.execute("BEGIN IMMEDIATE")
+        serialize(db)
         ip = purpose + ":" + (request.remote_addr or "local")
         db.execute("DELETE FROM attempts WHERE stamp<?",(now-600,))
         if db.execute("SELECT count(*) FROM attempts WHERE ip=?", (ip,)).fetchone()[0]>=10:
             return {"error":"Too many requests. Try again in 10 minutes."},429
-        db.execute("INSERT INTO attempts VALUES (?,?)",(ip,now))
+        db.execute("INSERT INTO attempts(ip,stamp) VALUES (?,?)",(ip,now))
         db.execute("DELETE FROM account_links WHERE expires<=?",(now,))
         exists = db.execute("SELECT 1 FROM users WHERE email=?", (email,)).fetchone()
         if inviting and exists:
@@ -249,9 +250,13 @@ def request_link():
                 return {"error":"Please wait a minute before resending."},429
             return {"ok":True}
         expires = now + (7*86400 if inviting else 1800)
-        db.execute("INSERT OR REPLACE INTO account_links VALUES(?,?,?,?,?)",
+        db.execute("DELETE FROM account_links WHERE email=?", (email,))
+        db.execute("INSERT INTO account_links VALUES(?,?,?,?,?)",
                    (digest(token),email,purpose,now,expires))
     if not inviting:
+        if hosted():
+            deliver_link(email, purpose, token)
+            return {"ok":True}
         from threading import Thread
         from flask import current_app
         app = current_app._get_current_object()
@@ -286,7 +291,7 @@ def account_link():
     if not isinstance(token,str) or len(token)!=43:
         return invalid
     with closing(watches.connect()) as db, db:
-        db.execute("BEGIN IMMEDIATE")
+        serialize(db)
         row=db.execute("SELECT * FROM account_links WHERE token=? AND expires>?",
                        (digest(token),time.time())).fetchone()
         if not row:
@@ -301,12 +306,12 @@ def account_link():
         if row["purpose"]=="invite":
             if user:
                 return invalid
-            uid=db.execute("INSERT INTO users(email,password,verified) VALUES(?,?,1)",(email,hashed)).lastrowid
+            uid=db.execute("INSERT INTO users(email,password,verified) VALUES(?,?,1) RETURNING id",(email,hashed)).fetchone()[0]
         else:
             if not user:
                 return invalid
             uid=user["id"]
             db.execute("UPDATE users SET password=?,verified=1 WHERE id=?",(hashed,uid))
-            db.execute("DELETE FROM sessions WHERE user=?",(uid,))
+            db.execute("DELETE FROM sessions WHERE \"user\"=?",(uid,))
         db.execute("DELETE FROM account_links WHERE email=?",(email,))
         return sign_in(db,uid)

@@ -1,0 +1,15 @@
+.git
+.venv
+.env*
+**/.env*
+**/mail.toml*
+**/*.sqlite*
+**/*.db
+**/*.pem
+**/*.key
+**/__pycache__
+**/node_modules
+frontend/dist
+docs
+tests
+README.md

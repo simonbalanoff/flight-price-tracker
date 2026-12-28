@@ -1,4 +1,5 @@
 """Verified email delivery. The existing local scheduler owns the durable queue."""
+from .database import serialize
 import json
 import logging
 import os
@@ -36,7 +37,7 @@ def config():
 
 
 def fare_message(route, fare, summary, details, url):
-    footer = "You can change your email preferences in the Watching section of Flight Tracker."
+    footer = "Manage email defaults in Account under Notifications, or use the bell on an individual watch."
     plain = [route, fare, summary, ""]
     rows = []
     for label, value in details:
@@ -104,6 +105,8 @@ def settings():
             if type(key) is not int or key<0 or (key and not db.execute(
                     "SELECT id FROM watches WHERE owner=? AND id=?",(g.uid,key)).fetchone()):
                 return {"error":"Unknown watch."},404
+            if data.get("pause") is not None and (type(data["pause"]) is not bool or key):
+                return {"error":"Invalid pause setting."},400
             if key and data.get("inherit") is True:
                 db.execute("DELETE FROM mail_rules WHERE owner=? AND watch=?",(g.uid,key))
             else:
@@ -111,13 +114,12 @@ def settings():
                 if (type(hours) is not int or hours not in (0,6,24,168) or type(crossing) is not bool
                     or (percent is not None and (type(percent) is not int or not 0<=percent<=100))):
                     return {"error":"Choose a schedule and a drop from 0 to 100%."},400
-                db.execute("INSERT OR REPLACE INTO mail_rules VALUES(?,?,?,?,?,?)",
-                           (g.uid,key,hours,crossing,percent,int(time.time())))
+                db.execute("INSERT INTO mail_rules VALUES(?,?,?,?,?,?) "
+                           "ON CONFLICT(owner,watch) DO UPDATE SET hours=excluded.hours,crossing=excluded.crossing,"
+                           "percent=excluded.percent,changed=excluded.changed",
+                           (g.uid,key,hours,int(crossing),percent,int(time.time())))
             if data.get("pause") is not None:
-                if type(data["pause"]) is not bool or key:
-                    db.rollback()
-                    return {"error":"Invalid pause setting."},400
-                db.execute("UPDATE users SET paused=? WHERE id=?",(data["pause"],g.uid))
+                db.execute("UPDATE users SET paused=? WHERE id=?",(int(data["pause"]),g.uid))
             # Custom watches keep their queued mail when only defaults change.
             if key:
                 db.execute("DELETE FROM mail_queue WHERE watch=?", (key,))
@@ -142,23 +144,24 @@ def verify():
         return {"error":"Invalid code."},400
     now=int(time.time())
     with closing(connect()) as db, db:
-        db.execute("BEGIN IMMEDIATE")
-        row=db.execute("SELECT * FROM mail_verify WHERE user=?",(g.uid,)).fetchone()
+        serialize(db)
+        row=db.execute("SELECT * FROM mail_verify WHERE \"user\"=?",(g.uid,)).fetchone()
         if "code" in data:
             if not row or row["stamp"]+600<=now or row["tries"]>=5:
                 return {"error":"Request a new verification code."},400
             if not secrets.compare_digest(row["token"],digest(str(data["code"]))):
-                db.execute("UPDATE mail_verify SET tries=tries+1 WHERE user=?",(g.uid,))
+                db.execute("UPDATE mail_verify SET tries=tries+1 WHERE \"user\"=?",(g.uid,))
                 return {"error":"Incorrect verification code."},400
             db.execute("UPDATE users SET verified=1 WHERE id=?",(g.uid,))
-            db.execute("DELETE FROM mail_verify WHERE user=?",(g.uid,))
+            db.execute("DELETE FROM mail_verify WHERE \"user\"=?",(g.uid,))
             return {"verified":True}
         if not config():
             return {"error":"The tracker owner needs to configure email delivery."},503
         if row and row["stamp"]+60>now:
             return {"error":"Wait a minute before requesting another code."},429
         code=f"{secrets.randbelow(100000000):08}"
-        db.execute("INSERT OR REPLACE INTO mail_verify VALUES(?,?,?,0)",(g.uid,digest(code),now))
+        db.execute("INSERT INTO mail_verify VALUES(?,?,?,0) "
+                   'ON CONFLICT("user") DO UPDATE SET token=excluded.token,stamp=excluded.stamp,tries=0',(g.uid,digest(code),now))
     try:
         deliver(g.user["email"],"Verify your Flight Tracker email",
                 f"Your verification code is {code}. It expires in 10 minutes. If you didn’t request this, ignore it.")
@@ -221,14 +224,14 @@ def enqueue(db, row, item, now):
         db.execute("UPDATE watches SET last_summary=? WHERE id=?",(now,key))
 
 
-def flush(db):
+def flush(db, limit=20):
     if not config():
         return
     now=int(time.time())
     pending=db.execute("""SELECT q.*,u.email,w.trip FROM mail_queue q
           JOIN watches w ON q.watch=w.id JOIN users u ON w.owner=u.id
           WHERE w.archived=0 AND u.verified=1 AND u.paused=0 AND q.due<=? ORDER BY q.id LIMIT 20""",(now,)).fetchall()
-    for msg in pending:
+    for msg in pending[:limit]:
         if not db.execute("SELECT 1 FROM mail_queue WHERE id=?",(msg["id"],)).fetchone():
             continue
         if json.loads(msg["trip"])["depart"]>=date.today().isoformat():
