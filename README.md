@@ -1,14 +1,12 @@
 # Flight Tracker
 
-I built Flight Tracker to answer a question I kept coming back to while planning trips with friends and family. Has the price dropped on a flight I’d actually take?
+I built Flight Tracker for the trips I plan with friends and family. I wanted to know when the price dropped on a flight I’d actually take.
 
-Save a search with the airlines, travel times and stops that work for you. Flight Tracker checks Google Flights every six hours and can email you when a fare drops or hits your target. It runs on your own computer and doesn’t need a paid flight API or a browser extension.
+Save a search with the airlines, travel times and stops that work for you. Flight Tracker checks Google Flights every six hours and can email you when a fare drops or hits your target. It doesn’t need a paid flight API or a browser extension.
 
 ![Watching dashboard with three trips from Chicago, their latest fares, price changes and targets](docs/images/watching.png)
 
 *The screenshots use fictional trips and sample fares in US dollars.*
-
-[Run locally](#run-locally) · [Set up email](#email-and-invitations) · [Development](#development)
 
 ## Watch a search
 
@@ -36,73 +34,16 @@ Open a trip in **Watching** to see how the fare has changed. In this example, th
 
 Select a point to pin a date, or use the arrow keys to step through prices. A blank reading means there was no matching observation that day. Archive a watch to keep its history and stop checks. Deleting it removes the history too.
 
-## Run locally
+## Email alerts
 
-The app uses React, Flask and SQLite. These commands use Python 3.12 and Node.js 24 on macOS or Linux. Run them from the project root.
+For the Denver trip, you might only want an email when the fare reaches $175. For a trip with flexible dates, a weekly update might be enough.
 
-```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-npm --prefix frontend ci
-npm --prefix frontend run build
-.venv/bin/python app.py
-```
+Choose a schedule, a minimum percentage drop or a target price alert in **Account → Notifications**. Each watch can follow those defaults, use its own rules or stay muted while it keeps collecting prices.
 
-Open [Flight Tracker](http://127.0.0.1:5050) to search as a guest. You can try a search before setting up an account or email.
+## Sharing with friends and family
 
-### Create the first account
+Anyone can search as a guest. Friends and family join by email invitation and get their own watches, recent searches and notification settings. Each person can also save a home airport, preferred cabin and maximum number of stops.
 
-With the server running, open a second terminal in the project folder.
+---
 
-```sh
-.venv/bin/python -m flask --app app owner-code
-```
-
-Choose **Sign in** and enter the private owner code within 30 minutes. The first account takes ownership of any existing local watches and command-line fare history. Set your home airport, cabin and stop limit in **Account → Search defaults**.
-
-**Keep the computer awake and the server running for scheduled checks.** You can close the browser. The scheduler runs inside `app.py`, so starting only the frontend won’t check fares or send alerts.
-
-## Email and invitations
-
-Email is optional for personal tracking. To send alerts, invitations or password resets, create a private `mail.toml` beside `app.py`. Replace the example values with your SMTP provider’s settings.
-
-```toml
-host = "smtp.example.com"
-port = 587
-sender = "flights@example.com"
-username = "your-smtp-login"
-password = "your-smtp-key"
-```
-
-Port 465 uses implicit TLS. Other ports use STARTTLS. You can also set `SMTP_HOST`, `SMTP_PORT`, `SMTP_SENDER`, `SMTP_USERNAME` and `SMTP_PASSWORD` in the server environment. These override the corresponding file values.
-
-- **Account → Notifications** sets the schedule, minimum price drop and target alerts. Verify your address if prompted.
-- **Watching → bell** lets a trip use the account defaults, use its own rules or stay muted. Turning off email for the whole account pauses all fare alerts while tracking continues.
-- **Account → Invite someone** sends a single-use signup link valid for seven days. Only the owner can invite people. Password reset links expire after 30 minutes.
-
-### Sharing with friends and family
-
-By default, email links point to `127.0.0.1`, which only works on the computer running the app. Before inviting someone on another device, host the app at a reachable HTTPS address and set `TRACKER_URL` to that origin, such as `https://flights.example.com`. This setting alone won’t make the server reachable.
-
-Keep the Flask development server local. For a hosted installation, arrange for one instance of the background scheduler to run. Importing the Flask app from a WSGI server doesn’t start it.
-
-Keep `mail.toml`, `fares.sqlite3` and database backups private. The database contains account details and travel history. The repository ignores these local files.
-
-## Development
-
-Run `npm --prefix frontend run dev` alongside Flask for live frontend edits. Open the address Vite prints. Rebuild with `npm --prefix frontend run build` to serve the updated interface from Flask.
-
-For a one-time fare check from the terminal, substitute a future departure date in the command below. The CLI compares each airline’s lowest fare with its previous observation. It doesn’t create a scheduled watch.
-
-```sh
-.venv/bin/python track.py ORD DEN 2027-02-12 --nonstop --target 175
-```
-
-Run the offline checks with temporary accounts and simulated email delivery.
-
-```sh
-.venv/bin/python -m unittest discover -s tests
-node --test tests/filters.test.js
-```
-
-Flight Tracker is an independent project. It uses [fast-flights](https://pypi.org/project/fast-flights/) and reads fare data from Google Flights pages. Changes to those pages can interrupt searches or leave gaps in price history.
+Built with React, Flask and SQLite. Flight Tracker is an independent project that uses [fast-flights](https://pypi.org/project/fast-flights/) to read fare data from Google Flights.
