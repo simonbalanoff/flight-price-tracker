@@ -2,11 +2,22 @@ from pathlib import Path
 
 from flask import Flask, send_from_directory, request
 from backend.api import api
+from backend.alerts import mail
+from backend.accounts import auth, identify, owner_code
 
 dist = Path(__file__).parent / "frontend" / "dist"
 app = Flask(__name__, static_folder=str(dist / "assets"), static_url_path="/assets")
 app.config.update(TRUSTED_HOSTS=["localhost", "127.0.0.1"], MAX_CONTENT_LENGTH=4096)
 app.register_blueprint(api, url_prefix="/api")
+app.register_blueprint(mail,url_prefix="/api")
+app.register_blueprint(auth, url_prefix="/api")
+app.cli.add_command(owner_code)
+
+@app.before_request
+def authenticate_api():
+    if request.path.startswith("/api/"):
+        return identify()
+
 
 
 @app.after_request
@@ -22,6 +33,7 @@ def response_headers(response):
     return response
 
 
+@app.get("/profile")
 @app.get("/results")
 @app.get("/")
 def home():

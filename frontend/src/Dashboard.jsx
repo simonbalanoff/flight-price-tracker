@@ -1,6 +1,6 @@
 import { useState, useMemo } from "react";
 import {
-  Bell,
+  Mail,
   ChevronDown,
   EyeOff,
   Search,
@@ -19,6 +19,7 @@ import { filterLabels } from "./filters";
 import { savedStops, stopSummary, searchUrl } from "./WatchSearch";
 import { groups, watchOrder, change, confirmStop } from "./watchView";
 import "./dashboard.css";
+import EmailSettings from "./EmailSettings";
 
 const icons = [Eye, TrendingDown, CheckCircle2, AlertCircle, Archive];
 const status = {
@@ -224,6 +225,14 @@ function WatchCard({ w, refresh, airports }) {
                 )}
               </form>
             )}
+            {!archived && (
+              <details>
+                <summary>
+                  Email schedule{w.mail ? " · Custom" : " · Account default"}
+                </summary>
+                <EmailSettings watch={w} refresh={refresh} />
+              </details>
+            )}
             {notice && <small role="status">{notice}</small>}
             {(w.market || (!archived && t.back)) && (
               <details>
@@ -263,7 +272,7 @@ function WatchCard({ w, refresh, airports }) {
     </article>
   );
 }
-export default function Dashboard({ rows, refresh, airports, alerts }) {
+export default function Dashboard({ rows, refresh, airports }) {
   const [focus, setFocus] = useState("Active");
   const [sort, setSort] = useState("Departure");
   const [query, setQuery] = useState("");
@@ -303,12 +312,16 @@ export default function Dashboard({ rows, refresh, airports, alerts }) {
           <small>Fares checked every 6 hours while the server runs</small>
         </div>
         <button aria-expanded={settings} onClick={() => setSettings(!settings)}>
-          <Bell size={16} />
-          Alerts
+          <Mail size={16} />
+          Email
           <ChevronDown size={14} />
         </button>
       </div>
-      {settings && <div className="card alertSettings">{alerts}</div>}
+      {settings && (
+        <div className="card alertSettings">
+          <EmailSettings refresh={refresh} />
+        </div>
+      )}
       {rows === undefined ? (
         <p role="status">Loading watches…</p>
       ) : !rows ? (

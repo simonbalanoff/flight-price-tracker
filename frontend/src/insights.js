@@ -66,16 +66,6 @@ export function advice(price, target, depart, history, today = new Date()) {
   return ["Keep watching", "No strong reason to act on price alone.", context];
 }
 
-export function alertText(w, previous, percent = 0) {
-  if (w.status !== "ok" || previous == null) return "";
-  const price = w.item.price;
-  if (price <= w.target && previous > w.target)
-    return "Target met at $" + price;
-  return price < previous && (previous - price) * 100 >= previous * percent
-    ? "Down $" + (previous - price) + " to $" + price
-    : "";
-}
-
 export function shift(iso, offset) {
   const date = new Date(iso + "T00:00:00Z");
   date.setUTCDate(date.getUTCDate() + offset);

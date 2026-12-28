@@ -1841,12 +1841,7 @@ button:disabled {
   display: block;
 }
 [data-theme="dark"]
-  :is(
-    .resultTabs span,
-    .navLinks span,
-    .resultTabs [aria-selected="true"] span,
-    .swap
-  ) {
+  :is(.resultTabs span, .resultTabs [aria-selected="true"] span, .swap) {
   background: #324e74;
   color: #d9e8ff;
 }
@@ -1914,4 +1909,97 @@ button:disabled {
   .fareRefresh small {
     display: none;
   }
+}
+.navLinks .watchCount {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  font-size: 12px;
+  font-weight: 650;
+  border-radius: 12px;
+  background: #dce8fa;
+  color: #194990;
+}
+[data-theme="dark"] .navLinks .watchCount {
+  background: #304966;
+  color: #e1edff;
+}
+.navLinks button[aria-pressed="true"] .watchCount {
+  background: #175dc1;
+  color: white;
+}
+[data-theme="dark"] .navLinks button[aria-pressed="true"] .watchCount {
+  background: #c4ddff;
+  color: #102f5a;
+}
+.profilePage {
+  max-width: 540px;
+  margin: 20px auto;
+}
+.profilePage .account {
+  margin-top: 16px;
+  padding: clamp(16px, 4vw, 28px);
+}
+.profilePage h1 {
+  margin: 0;
+  font-size: 26px;
+}
+.profilePage .account form {
+  gap: 16px;
+  margin: 22px 0;
+}
+.profilePage .account .field input {
+  padding: 0;
+  border: 0;
+  width: 0;
+  color: inherit;
+}
+.profilePage .account .options {
+  width: 100%;
+  max-width: 100%;
+}
+.profilePage .account select {
+  min-height: 44px;
+}
+.profilePage .account .watchButton {
+  min-height: 44px;
+}
+.profilePage [role="status"] {
+  color: #107453;
+}
+[data-theme="dark"] .profilePage [role="status"] {
+  color: #72ecc1;
+}
+.searchToast {
+  position: fixed;
+  z-index: 30;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(460px, calc(100vw - 28px));
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  justify-content: space-between;
+  background: #242c40;
+  color: white;
+  border: 1px solid #53617b;
+  border-left: 4px solid #ff887d;
+  padding: 12px 12px 12px 18px;
+  border-radius: 12px;
+  box-shadow: 0 6px 26px #10234233;
+  font-size: 14px;
+}
+.searchToast button {
+  color: white;
+  font-size: 22px;
+  line-height: 1;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+}
+.searchToast button:hover {
+  background: #ffffff22;
 }

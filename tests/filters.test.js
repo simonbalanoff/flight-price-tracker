@@ -7,7 +7,7 @@ import {
   setFilters,
   sorting,
   duration,
-} from "./src/filters.js";
+} from "../frontend/src/filters.js";
 const direct = {
   airline: "United",
   id: "1",

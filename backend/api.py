@@ -5,13 +5,13 @@ from collections import OrderedDict
 from threading import Lock
 import re
 
-from . import flights, watches, filters, alerts, cache
+from . import flights, watches, filters, cache
 from contextlib import closing
 
 from types import SimpleNamespace
 
 import airportsdata
-from flask import Blueprint, request, current_app
+from flask import Blueprint, request, current_app, g
 
 import track
 
@@ -73,7 +73,7 @@ def search():
     query, key, url = track.prepare(args)
     try:
         if data.get("cache") is True:
-            options, market, age = cache.lookup(key, query, args, data.get("fresh") is True,
+            options, market, age = cache.lookup((g.uid,key), query, args, data.get("fresh") is True,
                                                data.get("preview") is True)
         else:
             options, market = flights.fetch(query, args)
@@ -88,11 +88,22 @@ def search():
     lowest = {}
     for item in options:
         lowest.setdefault(item["airline"], item["price"])
-    if age is None:
-        track.save(key, lowest)
+    if g.uid and age is None:
+        track.save(key, lowest, owner=g.uid)
+    search_url = data.get("searchUrl")
+    if g.uid and isinstance(search_url, str) and search_url.startswith("/results?"):
+        from urllib.parse import parse_qsl, urlencode
+        clean = "/results?" + urlencode([(k,v) for k,v in parse_qsl(search_url.partition("?")[2]) if k!="fresh"])
+        with closing(watches.connect()) as db, db:
+            label = origin + (" ↔ " if back else " → ") + dest
+            dates = str(depart) + (" – " + str(back) if back else "")
+            db.execute("INSERT OR REPLACE INTO recent_searches VALUES(?,?,?,?,?)",
+                       (g.uid, clean, label, dates, str(depart)))
+            db.execute("""DELETE FROM recent_searches WHERE user=? AND rowid NOT IN
+                       (SELECT rowid FROM recent_searches WHERE user=? ORDER BY rowid DESC LIMIT 6)""",(g.uid,g.uid))
     token = uuid4().hex
     with cache_lock:
-        recent[token] = (monotonic(), args, options, market)
+        recent[g.uid, token] = (monotonic(), args, options, market)
         if len(recent)>32:
             recent.popitem(last=False)
     return dict(url=url, cachedSeconds=age, fares=options, market=market, token=token,
@@ -100,14 +111,24 @@ def search():
                 us=airports[origin]["country"]=="US")
 
 
+@api.route("/recent", methods=["GET","DELETE"])
+def recent_searches():
+    with closing(watches.connect()) as db, db:
+        if request.method == "DELETE":
+            db.execute("DELETE FROM recent_searches WHERE user=?", (g.uid,))
+            return {"ok": True}
+        return [dict(row) for row in db.execute(
+            "SELECT url,label,dates,depart FROM recent_searches WHERE user=? ORDER BY rowid DESC", (g.uid,))]
+
+
 @api.get("/history")
 def history():
-    return track.history()
+    return track.history(owner=g.uid)
 
 
 @api.get("/watches")
 def listing():
-    return watches.listing()
+    return watches.listing(g.uid)
 
 
 @api.post("/watches")
@@ -116,7 +137,7 @@ def watch():
     if not isinstance(data,dict) or not isinstance(data.get("token"), str):
         return {"error":"Invalid search."},400
     with cache_lock:
-        cached = recent.get(data["token"])
+        cached = recent.get((g.uid, data["token"]))
     if not cached or monotonic()-cached[0]>1800:
         return {"error":"Please refresh this search before watching."},409
     _, args, options, market = cached
@@ -148,7 +169,7 @@ def watch():
     target = data.get("target")
     if not item or (target is not None and (type(target)!=int or not 0<target<10000000)):
         return {"error":"Invalid flight or target."},400
-    watches.add(args, item, target, market, search=search)
+    watches.add(args, item, target, market, owner=g.uid, search=search)
     return {"ok":True}
 
 
@@ -161,7 +182,7 @@ def update_target(key):
     if target is not None and (type(target) is not int or not 0 < target < 10000000):
         return {"error": "Choose a positive whole-dollar target."}, 400
     with closing(watches.connect()) as db, db:
-        changed = db.execute("UPDATE watches SET target=? WHERE id=?", (target, key))
+        changed = db.execute("UPDATE watches SET target=? WHERE id=? AND owner=?", (target, key, g.uid))
         if not changed.rowcount:
             return {"error": "Watch no longer exists."}, 404
     return {"ok": True}
@@ -169,7 +190,8 @@ def update_target(key):
 
 @api.delete("/watches/<int:key>")
 def stop(key):
-    watches.remove(key)
+    if not watches.remove(key, g.uid):
+        return {"error":"Watch no longer exists."},404
     return {"ok":True}
 
 
@@ -178,7 +200,7 @@ def selected_flight():
     if not isinstance(data, dict) or not isinstance(data.get("token"), str):
         return {"error": "Invalid search."}, 400
     with cache_lock:
-        cached = recent.get(data["token"])
+        cached = recent.get((g.uid, data["token"]))
     if not cached or monotonic() - cached[0] > 1800:
         return {"error": "Search expired."}, 410
     _, args, options, _ = cached
@@ -205,21 +227,6 @@ def return_options():
         if len(return_sets) > 64:
             return_sets.popitem(last=False)
     return {"returns": returns}, 200, {"Cache-Control": "no-store"}
-
-
-@api.route("/alerts", methods=["GET", "POST"])
-def alert_settings():
-    with closing(watches.connect()) as db, db:
-        if request.method == "POST":
-            data = request.get_json()
-            if not isinstance(data, dict):
-                return {"error": "Invalid settings."}, 400
-            enabled, percent = data.get("enabled"), data.get("percent")
-            if (type(enabled) is not bool or type(percent) is not int or not 0 <= percent <= 100
-                    or (enabled and not alerts.AVAILABLE)):
-                return {"error": "Check your notification preferences."}, 400
-            db.execute("INSERT OR REPLACE INTO alerts VALUES (1,?,?)", (enabled, percent))
-        return alerts.settings(db)
 
 
 @api.get("/nearby/<code>")

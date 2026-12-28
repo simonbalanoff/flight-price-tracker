@@ -1,5 +1,6 @@
-import { Travelers, Recent, Theme, remember, Skeleton } from "./HomeTools";
-import { Preferences, useAlerts } from "./FareTools";
+import { Accounts, AccountButton, useAccount, Profile } from "./Account";
+import { Travelers, Recent, Theme, Skeleton } from "./HomeTools";
+import { Preferences } from "./FareTools";
 import { flags } from "./insights";
 import Watchlist from "./Dashboard";
 import { Results } from "./Flights";
@@ -38,6 +39,7 @@ async function get(path) {
 }
 
 const params = new URLSearchParams(location.search);
+const profilePage = location.pathname === "/profile";
 const resultsPage = location.pathname === "/results";
 const parseDay = (key) => {
   const value = params.get(key);
@@ -70,9 +72,9 @@ const trip = {
       : null,
 };
 
-function StopRange() {
+function StopRange({ maximum }) {
   const [min, setMin] = useState(trip.minStops);
-  const [max, setMax] = useState(trip.maxStops ?? "");
+  const [max, setMax] = useState(maximum ?? "");
   const options = [0, 1, 2, 3].map((n) => (
     <option key={n} value={n}>
       {n}
@@ -114,29 +116,52 @@ function StopRange() {
 }
 
 function App() {
-  const [watching, setWatching] = useState(location.hash === "#watching");
+  const { user, open } = useAccount();
+  const defaults =
+    !resultsPage && !params.has("origin") && user
+      ? {
+          ...trip,
+          origin: user.origin,
+          cabin: user.cabin,
+          maxStops: user.maxStops,
+        }
+      : trip;
+
+  const [watching, setWatching] = useState(
+    !!user && location.hash === "#watching",
+  );
 
   const [rows, setRows] = useState(undefined);
-  const alerts = useAlerts(rows);
+
   const activeCount = rows?.filter((w) => w.status !== "ended").length || 0;
   useEffect(() => {
     function sync() {
-      setWatching(location.hash === "#watching");
+      setWatching(!!user && location.hash === "#watching");
     }
     window.addEventListener("popstate", sync);
     return () => window.removeEventListener("popstate", sync);
   }, []);
   const [airports, setAirports] = useState([]);
-  const [route, setRoute] = useState([trip.origin, trip.destination]);
+  const [route, setRoute] = useState([defaults.origin, trip.destination]);
   const [round, setRound] = useState(!!trip.back);
   const [dates, setDates] = useState({
     from: parseDay("depart"),
     to: parseDay("back"),
   });
+  const [toast, setToast] = useState(() =>
+    location.pathname === "/" ? sessionStorage.getItem("searchError") : null,
+  );
+  useEffect(() => {
+    if (toast) sessionStorage.removeItem("searchError");
+  }, [toast]);
   const [result, setResult] = useState({});
   const [busy, setBusy] = useState(resultsPage);
   const requestNumber = useRef(0);
   async function refresh() {
+    if (!user) {
+      setRows([]);
+      return;
+    }
     const id = ++requestNumber.current;
     try {
       const watches = await get("watches");
@@ -214,6 +239,13 @@ function App() {
   }
   useEffect(() => {
     if (!resultsPage) return;
+    function failed(message) {
+      const query = new URLSearchParams(location.search);
+      query.delete("fresh");
+      query.delete("tab");
+      sessionStorage.setItem("searchError", message);
+      location.replace("/?" + query);
+    }
     async function load() {
       try {
         const response = await fetch("/api/search", {
@@ -223,15 +255,20 @@ function App() {
           body: JSON.stringify({
             ...trip,
             cache: true,
+            searchUrl: location.pathname + location.search,
             fresh: params.has("fresh"),
           }),
         });
         const data = await response.json();
+        if (!response.ok || !data.fares?.length)
+          return failed(
+            data.error || "No flights found. Try changing your search.",
+          );
         if (params.has("fresh")) {
           params.delete("fresh");
           history.replaceState(null, "", "/results?" + params + location.hash);
         }
-        if (data.fares) remember(trip);
+
         setResult({
           ...trip,
           ...data,
@@ -243,13 +280,9 @@ function App() {
             .join(" – "),
         });
       } catch {
-        setResult({
-          error:
-            "Search timed out or failed. Check the local server and try again.",
-        });
-      } finally {
-        setBusy(false);
+        return failed("Search failed. Check your connection and try again.");
       }
+      setBusy(false);
     }
     load();
   }, []);
@@ -264,8 +297,12 @@ function App() {
           <div className="navLinks">
             <Theme />
             <button
-              aria-pressed={!watching}
+              aria-pressed={!watching && !profilePage}
               onClick={() => {
+                if (profilePage) {
+                  location.assign("/");
+                  return;
+                }
                 history.replaceState(
                   null,
                   "",
@@ -280,6 +317,10 @@ function App() {
             <button
               aria-pressed={watching}
               onClick={() => {
+                if (!user) {
+                  open();
+                  return;
+                }
                 refresh();
                 if (!watching)
                   history.pushState(
@@ -291,14 +332,27 @@ function App() {
               }}
             >
               <Eye size={16} />
-              Watching {activeCount > 0 && <span>{activeCount}</span>}
+              Watching{" "}
+              {activeCount > 0 && (
+                <span className="watchCount">{activeCount}</span>
+              )}
             </button>
+            <AccountButton />
           </div>
         </nav>
       </header>
       <main>
+        {toast && !watching && (
+          <div className="searchToast" role="alert">
+            <span>{toast}</span>
+            <button aria-label="Dismiss error" onClick={() => setToast(null)}>
+              ×
+            </button>
+          </div>
+        )}
         <div hidden={watching}>
-          {!resultsPage && (
+          {profilePage && <Profile airports={airports} />}
+          {!resultsPage && !profilePage && (
             <>
               <h1>Find a flight</h1>
               <form onSubmit={submit} onChange={() => setResult({})}>
@@ -364,9 +418,9 @@ function App() {
                           />
                         </div>
                       </label>
-                      <StopRange />
+                      <StopRange maximum={defaults.maxStops} />
                     </div>
-                    <Travelers trip={trip} />
+                    <Travelers trip={defaults} />
                     <Preferences trip={trip} />
                     <div className="summary" aria-live="polite">
                       <CalendarDays size={18} />
@@ -395,7 +449,7 @@ function App() {
                   </button>
                 </fieldset>
               </form>
-              <Recent />
+              {user && <Recent />}
               {result.error && <p role="alert">{result.error}</p>}
             </>
           )}
@@ -432,15 +486,14 @@ function App() {
           )}
         </div>
         {watching && (
-          <Watchlist
-            alerts={alerts}
-            airports={airports}
-            rows={rows}
-            refresh={refresh}
-          />
+          <Watchlist airports={airports} rows={rows} refresh={refresh} />
         )}
       </main>
     </>
   );
 }
-createRoot(document.getElementById("root")).render(<App />);
+createRoot(document.getElementById("root")).render(
+  <Accounts>
+    <App />
+  </Accounts>,
+);

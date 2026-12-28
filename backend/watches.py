@@ -18,16 +18,9 @@ lock = threading.Lock()
 def connect():
     db = sqlite3.connect(track.DATABASE)
     db.row_factory = sqlite3.Row
-    db.executescript("""
-        CREATE TABLE IF NOT EXISTS watches(
-            id INTEGER PRIMARY KEY AUTOINCREMENT, trip TEXT, flight TEXT, target INTEGER,
-            details TEXT, market TEXT, checked INTEGER, status TEXT, UNIQUE(trip, flight));
-        CREATE TABLE IF NOT EXISTS observations(
-            watch INTEGER REFERENCES watches(id) ON DELETE CASCADE, stamp INTEGER, price INTEGER);
-        CREATE TABLE IF NOT EXISTS alerts(id INTEGER PRIMARY KEY, enabled INTEGER, percent INTEGER);
-        CREATE INDEX IF NOT EXISTS by_watch ON observations(watch);
-        PRAGMA foreign_keys = ON;
-    """)
+    from .schema import migrate
+    migrate(db)
+    db.execute("PRAGMA foreign_keys=ON")
     return db
 
 
@@ -60,28 +53,28 @@ def pair(out, inbound):
             "price": inbound["price"], "itinerary": inbound["itinerary"]}
 
 
-def add(args, item, target, market, *, search=False):
+def add(args, item, target, market, *, owner, search=False):
     # Flight IDs begin with an airport code. Reserve '*' for a whole search.
     flight = "*" if search else item["id"]
     trip = json.dumps(vars(args), default=str, sort_keys=True)
     with closing(connect()) as db, db:
-        cursor = db.execute("INSERT OR IGNORE INTO watches(trip,flight,target) VALUES (?,?,?)",
-                            (trip, flight, target))
+        cursor = db.execute("INSERT OR IGNORE INTO watches(trip,flight,target,owner) VALUES (?,?,?,?)",
+                            (trip, flight, target, owner))
         if cursor.rowcount:
             observe(db, cursor.lastrowid, item, market, "ok")
         else:
-            db.execute("UPDATE watches SET target=? WHERE trip=? AND flight=?",
-                       (target, trip, flight))
+            db.execute("UPDATE watches SET target=? WHERE trip=? AND flight=? AND owner=?",
+                       (target, trip, flight, owner))
 
 
-def listing():
+def listing(owner):
     with closing(connect()) as db:
         result = []
-        for row in db.execute("SELECT * FROM watches ORDER BY id DESC"):
+        for row in db.execute("SELECT * FROM watches WHERE owner=? ORDER BY id DESC",(owner,)):
             args = unpack(row["trip"])
             samples = db.execute("SELECT stamp,price FROM observations WHERE watch=? ORDER BY rowid",
                                  (row["id"],)).fetchall()
-            result.append(dict(id=row["id"], trip=json.loads(row["trip"]),
+            result.append(dict(id=row["id"], mail=alerts.rule(db, owner, row["id"]), trip=json.loads(row["trip"]),
                                search=row["flight"] == "*",
                                item=json.loads(row["details"]), target=row["target"],
                                market=json.loads(row["market"] or "null"),
@@ -91,9 +84,9 @@ def listing():
         return result
 
 
-def remove(key):
+def remove(key, owner):
     with closing(connect()) as db, db:
-        db.execute("DELETE FROM watches WHERE id=?", (key,))
+        return db.execute("DELETE FROM watches WHERE id=? AND owner=?", (key, owner)).rowcount
 
 
 def search_group(row):
@@ -151,19 +144,17 @@ def check_due():
                     current = db.execute("SELECT * FROM watches WHERE id=?", (row["id"],)).fetchone()
                     if not current:
                         continue
-                    prefs = alerts.settings(db)
+                    if item:
+                        alerts.enqueue(db, current, item, int(time.time()))
                     observe(db, row["id"], item, market, "ok" if item else item_status)
-                if item and prefs["enabled"]:
-                    previous = json.loads(current["details"])["price"]
-                    body = alerts.message(previous, item["price"], current["target"], prefs["percent"])
-                    if body:
-                        alerts.notify(f"{args.origin} → {args.destination} · {args.depart}", body)
 
 
 def run():
     while True:
         try:
             check_due()
+            with closing(connect()) as db:
+                alerts.flush(db)
         except Exception:
             logging.exception("Unable to update watches")
         time.sleep(60)

@@ -1,0 +1,151 @@
+.account form,
+.account label {
+  display: grid;
+  gap: 6px;
+}
+.account form {
+  gap: 13px;
+  margin: 18px 0;
+}
+.account label,
+.accountLinks button,
+.invites button {
+  font-size: 13px;
+}
+.account input,
+.account select {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #a2b2c6;
+  border-radius: 9px;
+  background: transparent;
+  padding: 10px;
+  color: inherit;
+  font: inherit;
+}
+.account .watchButton {
+  min-height: 42px;
+}
+.account code {
+  display: block;
+  overflow-wrap: anywhere;
+  padding: 10px;
+  margin: 7px 0;
+  background: #6083b01a;
+  border-radius: 8px;
+  font-size: 13px;
+  user-select: all;
+}
+.accountLinks {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.accountLinks button,
+.invites button {
+  padding: 8px 0;
+  color: #155ac0;
+}
+.invites {
+  border-block: 1px solid #738aaa44;
+  margin-bottom: 8px;
+  padding: 5px 0;
+}
+.navLinks .accountButton span {
+  background: #195dc4;
+  color: white;
+  border-radius: 50%;
+  width: 27px;
+  height: 27px;
+  display: grid;
+  place-items: center;
+}
+[data-theme="dark"] .accountLinks button,
+[data-theme="dark"] .invites button {
+  color: #9ac7ff;
+}
+.accountButton {
+  white-space: nowrap;
+}
+@media (max-width: 550px) {
+  .navLinks .accountButton {
+    padding-inline: 4px;
+  }
+  .navLinks .accountButton svg {
+    display: none;
+  }
+  .brand {
+    font-size: 0;
+    gap: 0;
+  }
+  .navLinks {
+    gap: 2px;
+  }
+  .navLinks button {
+    font-size: 12px;
+    padding-inline: 5px;
+  }
+}
+.emailPrefs {
+  padding: 6px;
+  font-size: 14px;
+}
+.emailPrefs p {
+  font-size: 13px;
+  margin: 10px 0;
+  background: #6584b418;
+  border-radius: 9px;
+  padding: 10px;
+}
+.emailPrefs form {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0;
+}
+.mailFields,
+.mailButtons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.mailFields label {
+  flex: 1 1 150px;
+}
+.emailPrefs label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+.emailPrefs input:not([type="checkbox"]),
+.emailPrefs select {
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  padding: 8px;
+  font: inherit;
+  color: inherit;
+  min-width: 0;
+  max-width: 100%;
+}
+.emailPrefs input[type="number"] {
+  width: 82px;
+}
+.emailPrefs button {
+  font-size: 13px;
+}
+.emailPrefs button:not(.watchButton) {
+  color: var(--action);
+}
+.emailPrefs input[type="checkbox"] {
+  accent-color: #1766dc;
+}
+
+.emailPrefs label:has(input[type="checkbox"]) {
+  flex-wrap: nowrap;
+  align-items: baseline;
+  line-height: 1.5;
+}

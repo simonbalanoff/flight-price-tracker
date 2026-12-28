@@ -1,3 +1,4 @@
+import { useAccount } from "./Account";
 import { confirmStop } from "./watchView";
 import { Comparison } from "./Explore";
 import { createPortal } from "react-dom";
@@ -129,7 +130,12 @@ export default function ReturnPicker({
 function Returns({ fares, target, parent, rows, refresh, trip, outbound }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const { user, open } = useAccount();
   async function toggle(f, saved) {
+    if (!user) {
+      open();
+      return;
+    }
     if (saved && !confirmStop(saved)) return;
     setBusy(true);
     setError("");

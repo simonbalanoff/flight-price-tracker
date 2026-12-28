@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useAccount, send } from "./Account";
 import { Moon, Sun } from "lucide-react";
 
 export function Travelers({ trip }) {
@@ -58,58 +59,45 @@ export function Travelers({ trip }) {
   );
 }
 export function Theme() {
-  const [dark, setDark] = useState(() =>
-    localStorage.theme
-      ? localStorage.theme === "dark"
-      : matchMedia("(prefers-color-scheme: dark)").matches,
+  const { user } = useAccount();
+  const [theme, setTheme] = useState(
+    user?.theme || localStorage.getItem("guest-theme") || "system",
   );
+  const dark =
+    theme === "dark" ||
+    (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
-  }, [dark]);
+    document.documentElement.dataset.preference = theme;
+  }, [theme, dark]);
   return (
     <button
       aria-label={dark ? "Use light mode" : "Use dark mode"}
-      onClick={() => {
-        localStorage.theme = dark ? "light" : "dark";
-        setDark(!dark);
+      onClick={async () => {
+        const next = dark ? "light" : "dark";
+        if (user) {
+          try {
+            await send("preferences", { theme: next }, "PATCH");
+          } catch {
+            window.alert("Couldn’t save your theme. Please try again.");
+            return;
+          }
+        } else localStorage.setItem("guest-theme", next);
+        setTheme(next);
       }}
     >
       {dark ? <Sun size={16} /> : <Moon size={16} />}
     </button>
   );
 }
-function historyRows() {
-  try {
-    return JSON.parse(localStorage.getItem("lastRoutes") || "[]").filter((r) =>
-      r.url.startsWith("/results?"),
-    );
-  } catch {
-    return [];
-  }
-}
-export function remember(t) {
-  const url = location.pathname + location.search;
-  try {
-    localStorage.setItem(
-      "lastRoutes",
-      JSON.stringify(
-        [
-          {
-            url,
-            label: t.origin + (t.back ? " ↔ " : " → ") + t.destination,
-            dates: [t.depart, t.back].filter(Boolean).join(" – "),
-            depart: t.depart,
-          },
-          ...historyRows().filter((r) => r.url !== url),
-        ].slice(0, 6),
-      ),
-    );
-  } catch {
-    /* optional storage */
-  }
-}
 export function Recent() {
-  const [rows, setRows] = useState(historyRows);
+  const [rows, setRows] = useState([]);
+  useEffect(() => {
+    fetch("/api/recent")
+      .then((r) => (r.ok ? r.json() : []))
+      .then(setRows)
+      .catch(() => {});
+  }, []);
   if (!rows.length) return null;
   const now = new Date();
   now.setHours(0, 0, 0, 0);
@@ -118,9 +106,9 @@ export function Recent() {
       <div className="fresh">
         <b>Recent searches</b>
         <button
-          onClick={() => {
-            localStorage.removeItem("lastRoutes");
-            setRows([]);
+          onClick={async () => {
+            const res = await fetch("/api/recent", { method: "DELETE" });
+            if (res.ok) setRows([]);
           }}
         >
           Clear

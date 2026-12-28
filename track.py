@@ -63,7 +63,7 @@ def lowest(results, args):
 DATABASE = Path(__file__).with_name("fares.sqlite3")
 
 
-def history():
+def history(owner=1):
     if not DATABASE.exists():
         return []
     db = sqlite3.connect(DATABASE)
@@ -73,24 +73,24 @@ def history():
             return []
         return [dict(row) for row in db.execute("""
             SELECT checked_utc, search, MIN(usd) AS price, COUNT(*) AS airlines
-            FROM fares GROUP BY checked_utc, search ORDER BY checked_utc DESC LIMIT 50
-        """)]
+            FROM fares WHERE owner=? GROUP BY checked_utc, search ORDER BY checked_utc DESC LIMIT 50
+        """, (owner,))]
     finally:
         db.close()
 
 
-def record(db, search, fares):
+def record(db, search, fares, owner=1):
+    from backend.schema import migrate
+    migrate(db)
     changes = {}
     checked = datetime.now(timezone.utc).isoformat()
     with db:
-        db.execute("""CREATE TABLE IF NOT EXISTS fares (
-            checked_utc TEXT, search TEXT, airline TEXT, usd INTEGER)""")
         for name, price in fares.items():
             previous = db.execute(
-                "SELECT usd FROM fares WHERE search=? AND airline=? ORDER BY rowid DESC LIMIT 1",
-                (search, name)).fetchone()
+                "SELECT usd FROM fares WHERE search=? AND airline=? AND owner=? ORDER BY rowid DESC LIMIT 1",
+                (search, name, owner)).fetchone()
             changes[name] = price - previous[0] if previous else None
-            db.execute("INSERT INTO fares VALUES (?, ?, ?, ?)", (checked, search, name, price))
+            db.execute("INSERT INTO fares VALUES (?, ?, ?, ?, ?)", (checked, search, name, price, owner))
     return changes
 
 
@@ -113,10 +113,10 @@ def prepare(args):
     return query, search, "https://www.google.com/travel/flights?" + urlencode(query.params())
 
 
-def save(search, fares):
+def save(search, fares, owner=1):
     db = sqlite3.connect(DATABASE)
     try:
-        return record(db, search, fares)
+        return record(db, search, fares, owner)
     finally:
         db.close()
 

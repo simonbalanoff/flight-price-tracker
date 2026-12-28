@@ -44,7 +44,14 @@ function suggestions(airports, value) {
   return groups.flat().slice(0, 6);
 }
 
-export default function Airport({ airports, label, value, onChange }) {
+export default function Airport({
+  airports,
+  label,
+  value,
+  onChange,
+  required = true,
+}) {
+  const id = label.replaceAll(" ", "-");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const options = open ? suggestions(airports, value) : [];
@@ -69,21 +76,21 @@ export default function Airport({ airports, label, value, onChange }) {
   }
   return (
     <div className="airport">
-      <label htmlFor={label}>{label}</label>
+      <label htmlFor={id}>{label}</label>
       <div className="field">
         <MapPin size={18} />
         <input
-          id={label}
+          id={id}
           autoComplete="off"
           placeholder="City or airport"
           role="combobox"
           aria-autocomplete="list"
-          aria-controls={label + "list"}
+          aria-controls={id + "list"}
           aria-expanded={!!options.length}
           aria-activedescendant={
-            options[active] ? options[active].code + label : undefined
+            options[active] ? options[active].code + id : undefined
           }
-          required
+          required={required}
           value={value}
           onBlur={() => setOpen(false)}
           onFocus={(e) => e.target.select()}
@@ -96,12 +103,12 @@ export default function Airport({ airports, label, value, onChange }) {
         />
       </div>
       {!!options.length && (
-        <div className="options" role="listbox" id={label + "list"}>
+        <div className="options" role="listbox" id={id + "list"}>
           {options.map((a, i) => (
             <button
               type="button"
               role="option"
-              id={a.code + label}
+              id={a.code + id}
               aria-selected={active === i}
               key={a.code}
               onMouseDown={(e) => e.preventDefault()}

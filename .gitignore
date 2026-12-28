@@ -3,3 +3,5 @@ __pycache__/
 fares.sqlite3*
 node_modules/
 dist/
+
+/mail.toml

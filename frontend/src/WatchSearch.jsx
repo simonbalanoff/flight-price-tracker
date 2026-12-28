@@ -1,3 +1,4 @@
+import { useAccount } from "./Account";
 import { confirmStop } from "./watchView";
 import { preferences, flags } from "./insights";
 import { matches, setFilters, filterLabels } from "./filters";
@@ -65,6 +66,7 @@ export function SearchActions({
   selected,
   onSelect,
 }) {
+  const { user, open: signIn } = useAccount();
   const dialog = useRef(null);
   const [names, setNames] = useState([]);
   const [amount, setAmount] = useState("");
@@ -78,6 +80,10 @@ export function SearchActions({
       matches(f, r.filters) && (!names.length || names.includes(f.airline)),
   );
   function open() {
+    if (!user) {
+      signIn();
+      return;
+    }
     setNames(selected);
     setAmount(saved ? (saved.target ?? "") : r.target || "");
     setError("");
