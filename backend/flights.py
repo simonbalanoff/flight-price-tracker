@@ -121,17 +121,30 @@ def _parse_payload(html):
     title = page.css_first("title")
     if title and "verifying" in title.text().lower():
         reason = "verification page"
-    for script in page.css(r"script.ds\:1"):
+    shapes = []
+    for script in page.css('script[class^="ds:"]'):
         data = script.text().partition("data:")[2].lstrip()
         try:
             payload, _ = json.JSONDecoder().raw_decode(data)
         except ValueError:
             reason = "invalid search JSON"
             continue
-        if isinstance(payload, list) and len(payload) >= 4:
-            return payload
         size = len(payload) if isinstance(payload, list) else -1
-        reason = f"incomplete search data ({size} fields, {len(html)} chars, {len(page.css('script[class]'))} scripts)"
+        shapes.append((size, len(data)))
+        if size < 4:
+            continue
+        for group in payload[2:4]:
+            if not isinstance(group, list) or not group or not isinstance(group[0], list):
+                continue
+            for row in group[0]:
+                try:
+                    leg = row[0][2][0]
+                    if isinstance(leg, list) and len(leg) >= 23 and isinstance(leg[20], list):
+                        return payload
+                except (IndexError, TypeError, KeyError):
+                    continue
+    if shapes:
+        reason = f"no flight rows ({len(html)} chars, script fields and sizes {shapes[:10]})"
     raise IncompleteResponse(reason)
 
 
