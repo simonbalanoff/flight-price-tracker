@@ -1,0 +1,457 @@
+:root {
+  --ui-text: #142842;
+  --ui-muted: #4c637e;
+  --ui-link: #155bbd;
+  --ui-edge: #d6e0ee;
+  --ui-card: #fff;
+  --ui-soft: #edf4ff;
+  --ui-error: #ae323c;
+}
+:root[data-theme="dark"] {
+  --ui-text: #e5efff;
+  --ui-muted: #bbccdf;
+  --ui-link: #9ac7ff;
+  --ui-edge: #40506a;
+  --ui-card: #192538;
+  --ui-soft: #253c5a;
+  --ui-error: #ffa6a9;
+}
+.skipContent {
+  position: fixed;
+  top: 6px;
+  left: 8px;
+  transform: translateY(-150%);
+  z-index: 100;
+  background: var(--ui-card);
+  color: var(--ui-link);
+}
+.skipContent:focus {
+  transform: none;
+}
+#content:focus {
+  outline: none;
+}
+:focus-visible {
+  outline: 2px solid var(--ui-link);
+  outline-offset: 2px;
+}
+:root input::placeholder {
+  color: var(--ui-muted);
+  opacity: 1;
+}
+input,
+select,
+button,
+a,
+summary {
+  touch-action: manipulation;
+}
+.searchHeading,
+.searchHeading > div,
+.guide section,
+.watchEmailNote,
+.inlineError {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.searchHeading {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin: 20px 0 14px;
+}
+.searchHeading h1 {
+  margin: 0;
+}
+.searchHeading button,
+.searchHeading a,
+.profileWorkspace .notificationLink,
+.inlineError button,
+.clearMatches {
+  color: var(--ui-link);
+  margin: 0;
+  font-size: 13px;
+  gap: 6px;
+  text-decoration: none;
+  min-height: 36px;
+}
+.searchHeading button:hover,
+.profileWorkspace .notificationLink:hover,
+.inlineError button:hover,
+.clearMatches:hover {
+  background: var(--ui-soft);
+}
+.firstSearch {
+  font-size: 14px;
+  color: var(--ui-muted);
+  margin: -6px 0 16px;
+}
+.guide {
+  width: min(475px, 94vw);
+}
+.guide section {
+  align-items: flex-start;
+  font-size: 14px;
+  margin-top: 18px;
+}
+.guide section svg,
+.watchEmailNote svg {
+  color: var(--ui-link);
+  flex: none;
+}
+.guide p {
+  font-size: 13px;
+  margin: 3px 0 0;
+  color: var(--ui-muted);
+  line-height: 1.55;
+}
+.guide > small {
+  border-top: 1px solid var(--ui-edge);
+  padding-top: 12px;
+  margin-top: 16px;
+}
+.airportMiss {
+  font-size: 13px;
+  padding: 12px;
+}
+.searchError,
+.inlineError {
+  color: var(--ui-error);
+}
+.recent .card {
+  flex: 0 0 min(244px, 80vw);
+  align-content: start;
+  overflow-wrap: anywhere;
+}
+.recent > div:not(.fresh) {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+.recent .card:hover {
+  border-color: var(--ui-link);
+}
+.recent .card small {
+  font-size: 12px;
+}
+.recent .fresh button {
+  font-size: 12px;
+}
+.recent .fresh b {
+  font-size: 14px;
+}
+#root .watchSetup .choices button[aria-pressed="false"] {
+  background: var(--ui-card);
+  border: 1px solid var(--ui-edge);
+  color: var(--ui-text);
+}
+.watchSetup .choices {
+  max-height: 21dvh;
+  overflow-y: auto;
+  padding: 3px;
+}
+.watchSetup .choices button {
+  font-size: 13px;
+  border: 1px solid transparent;
+  min-height: 35px;
+}
+.watchSetup .choices button[aria-pressed="true"] {
+  background: #155bbd;
+  color: white;
+}
+.watchSetup .best {
+  background: var(--ui-soft);
+  border-radius: 8px;
+  padding: 9px 12px;
+  margin: 12px 0;
+}
+.watchSetup .watchEmailNote {
+  margin-top: 10px;
+  gap: 6px;
+}
+.watchSetup small,
+.mailScope {
+  line-height: 1.5;
+}
+.watchSetup .tripRecap {
+  margin: 12px 0;
+}
+.watchSetup .stopButton {
+  color: var(--ui-error);
+}
+#root .tripRecap span,
+.tripRecap span,
+.guide small,
+.watchSetup small,
+.compareDialog small,
+.plotAxis,
+.plotDates,
+.access small:not(.valid, .mismatch) {
+  color: var(--ui-muted);
+}
+#root .savedAlerts {
+  font-size: 13px;
+  color: var(--ui-link);
+  background: var(--ui-soft);
+  gap: 5px;
+}
+.watchEmailDialog .dialogTitle {
+  margin-bottom: 16px;
+}
+.mailScope {
+  font-size: 12px;
+  margin: -4px 0 10px;
+  color: var(--soft);
+}
+.dashboard .emailPrefs input[role="switch"] {
+  background: #647891;
+}
+.dashboard .emailPrefs input[role="switch"]:checked {
+  background: #1766dc;
+}
+.profileWorkspace .notificationLink {
+  justify-content: center;
+  font-weight: 550;
+  border-radius: 9px;
+  margin-top: 6px;
+}
+.profileWorkspace .profileGrid h2 {
+  font-size: 16px;
+}
+.profileWorkspace .profileGrid .card {
+  padding-block: 17px;
+}
+.dashboard .watch .watchActions button,
+.dashboard .watch .watchActions a {
+  min-width: 32px;
+  justify-content: center;
+}
+.dashboard .emptyState a {
+  width: fit-content;
+  text-decoration: none;
+  font-weight: 600;
+}
+.dashboard .dashTools input {
+  font: inherit;
+}
+#root .plotAxis,
+#root .plotDates {
+  color: var(--ui-muted);
+}
+#root .resultTabs {
+  border-color: var(--ui-edge);
+}
+#root .resultTabs button[aria-selected="true"] {
+  color: var(--ui-link);
+}
+#root .plotHint {
+  color: white;
+  background: #163967;
+}
+#root .exploreTools {
+  margin-top: 14px;
+}
+.exploreTools .nearby,
+.exploreTools .explore {
+  display: block;
+  margin: 0 0 10px;
+}
+.exploreTools .explore > .toolButtons {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.exploreTools .explore > .toolButtons button,
+.exploreTools .nearby > button {
+  padding: 9px 12px;
+  min-height: 42px;
+  color: var(--ui-link);
+  background: var(--ui-card);
+  border: 1px solid var(--ui-edge);
+}
+.exploreTools .nearby > button {
+  width: 100%;
+  background: var(--ui-soft);
+  font-size: 14px;
+}
+.exploreTools .explore > .toolButtons button[aria-expanded="true"] {
+  border-color: var(--ui-link);
+  background: var(--ui-soft);
+}
+.exploreTools .explore > .toolButtons button:nth-child(4) {
+  grid-column: 1/-1;
+}
+.alternativeAirport {
+  display: grid;
+  min-width: 0;
+  flex: 1 1 180px;
+  gap: 4px;
+  font-size: 13px;
+}
+.alternativeAirport select {
+  width: 100%;
+}
+#root .exploreTools .explorer .toolButtons button {
+  color: var(--ui-link);
+}
+.exploreTools .fareGrid a {
+  margin: 0;
+}
+.exploreTools .fareGrid a:not([href]) {
+  opacity: 0.45;
+}
+.clearMatches {
+  margin: 8px auto 0;
+}
+@media (max-width: 600px) {
+  .searchHeading {
+    gap: 5px;
+    margin: 14px 0 10px;
+  }
+  .searchHeading h1 {
+    font-size: 23px;
+  }
+  .searchHeading > div {
+    gap: 7px;
+  }
+  .searchHeading button,
+  .searchHeading a {
+    padding: 3px;
+    font-size: 12px;
+  }
+  .firstSearch {
+    font-size: 13px;
+    margin: 0 0 12px;
+  }
+  .guide .dialogTitle h2 {
+    font-size: 18px;
+  }
+  .exploreTools .explore > .toolButtons button {
+    flex-direction: column;
+    font-size: 12px;
+    line-height: 1.2;
+    padding: 9px 3px;
+    gap: 6px;
+    height: 100%;
+  }
+  #root .exploreTools .fareGrid a b {
+    font-size: 11px;
+  }
+  .recent .card {
+    flex-basis: min(190px, 70vw);
+  }
+  .watchSetup .dialogTitle h2 {
+    font-size: 19px;
+  }
+  .profileWorkspace .defaultPair {
+    grid-template-columns: minmax(96px, 2fr) minmax(0, 3fr);
+  }
+  #root .actions .savedAlerts {
+    padding-inline: 8px;
+  }
+  .watchEmailDialog {
+    padding: 14px;
+  }
+  .emailPrefs .mailRow {
+    gap: 6px;
+  }
+  .mailRow input[role="switch"] {
+    flex-shrink: 0;
+  }
+  #root .emailPrefs .mailRow:has(input[type="number"]) {
+    justify-content: space-between;
+  }
+}
+@media (max-width: 360px) {
+  .searchHeading:has(a) button svg {
+    display: none;
+  }
+  .searchHeading h1 {
+    font-size: 21px;
+  }
+  .searchHeading > div {
+    gap: 2px;
+  }
+  .dashboard .dashHeader button {
+    font-size: 12px;
+  }
+  .watchSetup .dialogTitle h2 {
+    font-size: 17px;
+  }
+  .dashboard .emailPrefs .mailRow {
+    font-size: 12px;
+  }
+  .dashboard .emailPrefs select {
+    width: 118px;
+  }
+}
+@media (pointer: coarse) {
+  #root input:focus,
+  #root select:focus {
+    font-size: 16px;
+  }
+  #root .pick,
+  #root .dashboard .watchActions button {
+    min-height: 40px;
+  }
+}
+.firstSearch {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+.firstSearch button {
+  color: var(--ui-muted);
+  padding: 6px;
+  flex: none;
+}
+.firstSearch button:hover {
+  background: var(--ui-soft);
+}
+#root .profileWorkspace .notificationLink {
+  display: flex;
+  justify-content: center;
+  border: 1px solid var(--ui-edge);
+  min-height: 40px;
+}
+#root .watchSetup .best {
+  color: var(--ui-text);
+}
+#root .watchSetup .tripRecap span {
+  color: var(--ui-muted);
+}
+@media (max-width: 560px) {
+  .resultsHeading:has(.savedAlerts) .routeTitle,
+  .resultsHeading:has(.savedAlerts) .actions {
+    grid-column: 1/-1;
+  }
+  .resultsHeading:has(.savedAlerts) .actions {
+    grid-row: 3;
+    margin-top: 6px;
+    gap: 7px;
+  }
+  .resultsHeading .actions .savedAlerts {
+    white-space: nowrap;
+  }
+  .resultTabs button {
+    min-height: 42px;
+  }
+  .resultsHeading .routeTitle button {
+    white-space: nowrap;
+  }
+  .metrics > div {
+    min-width: 0;
+  }
+  .metrics strong {
+    font-size: clamp(15px, 5vw, 19px);
+  }
+}
+@media (max-width: 355px) {
+  .resultsHeading .routeTitle button {
+    gap: 4px;
+    font-size: 20px;
+  }
+  .resultsHeading .actions button {
+    padding: 0 8px;
+  }
+}

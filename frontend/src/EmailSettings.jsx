@@ -4,11 +4,13 @@ import { useAccount, send } from "./Account";
 import { CalendarClock, TrendingDown, Target } from "lucide-react";
 const Notifications = createContext(null);
 export function NotificationProvider({ children }) {
- const {user}=useAccount();
+  const { user } = useAccount();
   const [settings, setSettings] = useState(null);
   const [error, setError] = useState("");
+  const [attempt, retry] = useState(0);
   useEffect(() => {
-    if(!user)return;
+    if (!user) return;
+    setError("");
     fetch("/api/alerts")
       .then((r) => {
         if (!r.ok) throw Error();
@@ -16,9 +18,16 @@ export function NotificationProvider({ children }) {
       })
       .then(setSettings)
       .catch(() => setError("Couldn’t load email settings."));
-  }, [user?.id]);
+  }, [user?.id, attempt]);
   return (
-    <Notifications.Provider value={{ settings, setSettings, loadError: error }}>
+    <Notifications.Provider
+      value={{
+        settings,
+        setSettings,
+        loadError: error,
+        retry: () => retry((n) => n + 1),
+      }}
+    >
       {children}
     </Notifications.Provider>
   );
@@ -39,7 +48,7 @@ export function useNotificationStatus(watch) {
 
 export default function EmailSettings({ watch, refresh }) {
   const { user } = useAccount();
-  const { settings, setSettings, loadError } = useContext(Notifications);
+  const { settings, setSettings, loadError, retry } = useContext(Notifications);
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -56,7 +65,17 @@ export default function EmailSettings({ watch, refresh }) {
       setBusy(false);
     }
   }
-  if (!settings) return <small>{loadError || "Loading notifications…"}</small>;
+  if (!settings)
+    return loadError ? (
+      <div className="inlineError" role="alert">
+        {loadError}
+        <button type="button" onClick={retry}>
+          Try again
+        </button>
+      </div>
+    ) : (
+      <small role="status">Loading notifications…</small>
+    );
   const rule = watch?.mail || settings.defaults;
   async function save(values) {
     const next = await send("alerts", { ...values, watch: watch?.id || 0 });
@@ -88,7 +107,13 @@ export default function EmailSettings({ watch, refresh }) {
         <strong>{watch ? "This watch" : "Email notifications"}</strong>
         <small>{user.email}</small>
       </div>
-      <small className="mailScope">{watch?watch.mail?"Custom settings for this watch.":"Using your defaults. Save to customize this watch.":"Applies to watches without custom settings."}</small>
+      <small className="mailScope">
+        {watch
+          ? watch.mail
+            ? "Custom settings for this watch."
+            : "Using your defaults. Save to customize this watch."
+          : "Applies to watches without custom settings."}
+      </small>
       {watch && settings.paused && <p>All notifications are paused.</p>}
       {!settings.available ? (
         <p>Email delivery is unavailable.</p>
@@ -156,7 +181,11 @@ export default function EmailSettings({ watch, refresh }) {
           <DropRule percent={rule.percent} />
           <label className="mailRow">
             <Target size={17} />
-            {watch?.target ? "At or below $" + watch.target : watch?"Target reached (set a target first)":"Target reached"}
+            {watch?.target
+              ? "At or below $" + watch.target
+              : watch
+                ? "Target reached (set a target first)"
+                : "Target reached"}
             <input
               role="switch"
               type="checkbox"

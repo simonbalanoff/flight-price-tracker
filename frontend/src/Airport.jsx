@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useId, useEffect } from "react";
 import { MapPin } from "lucide-react";
 
 function flag(country) {
@@ -28,7 +28,7 @@ export function directory(rows) {
     );
 }
 function suggestions(airports, value) {
-  const term = normalize(value.trim());
+  const term = normalize(value.split(" · ")[0].trim());
   if (!term) return [];
   const groups = [[], [], [], [], []];
   for (const a of airports) {
@@ -57,7 +57,7 @@ export default function Airport({
   onChange,
   required = true,
 }) {
-  const id = label.replaceAll(" ", "-");
+  const id = useId();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const selected =
@@ -65,12 +65,24 @@ export default function Airport({
     value.length === 3 &&
     airports.find((a) => a.code === value.toUpperCase());
   const options = open ? suggestions(airports, value) : [];
+  useEffect(() => {
+    if (open && options[active])
+      document
+        .getElementById(options[active].code + id)
+        ?.scrollIntoView({ block: "nearest" });
+  }, [active, open, value]);
   function select(a) {
     onChange(a.code + " · " + (a.city || a.name));
     setOpen(false);
   }
   function keyDown(e) {
     if (e.key === "Escape") setOpen(false);
+    if (e.key === "ArrowDown" && !open && value) {
+      e.preventDefault();
+      setActive(0);
+      setOpen(true);
+      return;
+    }
     if (!options.length) return;
     if (e.key === "Enter") {
       e.preventDefault();
@@ -92,6 +104,7 @@ export default function Airport({
         <input
           id={id}
           autoComplete="off"
+          spellCheck={false}
           placeholder="City or airport"
           role="combobox"
           aria-autocomplete="list"
@@ -103,7 +116,11 @@ export default function Airport({
           required={required}
           value={selected?.city ? selected.code + " · " + selected.city : value}
           onBlur={() => setOpen(false)}
-          onFocus={(e) => e.target.select()}
+          onFocus={(e) => {
+            e.target.select();
+            if (value && value.length !== 3 && !value.includes(" · "))
+              setOpen(true);
+          }}
           onChange={(e) => {
             onChange(e.target.value);
             setOpen(true);
@@ -112,12 +129,21 @@ export default function Airport({
           onKeyDown={keyDown}
         />
       </div>
+      {open &&
+        airports.length > 0 &&
+        value.trim().length > 0 &&
+        !options.length && (
+          <div className="options airportMiss" role="status">
+            No matches. Try a city or airport code.
+          </div>
+        )}
       {!!options.length && (
         <div className="options" role="listbox" id={id + "list"}>
           {options.map((a, i) => (
             <button
               type="button"
               role="option"
+              tabIndex={-1}
               id={a.code + id}
               aria-selected={active === i}
               key={a.code}

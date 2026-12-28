@@ -119,7 +119,7 @@ function FareGraph({ prices, start, end }) {
                 key={h}
                 d={"M0 " + h + " H100"}
                 vectorEffect="non-scaling-stroke"
-                stroke="#e2eaf5"
+                stroke="var(--ui-edge)"
                 strokeDasharray="4 4"
               />
             ))}
@@ -127,7 +127,7 @@ function FareGraph({ prices, start, end }) {
             <path
               d={path}
               fill="none"
-              stroke="#1766dc"
+              stroke="var(--ui-link)"
               strokeWidth="2.25"
               strokeLinejoin="round"
               vectorEffect="non-scaling-stroke"
@@ -178,7 +178,11 @@ export function RouteHistory({ market, watching }) {
     return (
       <div className="card noHistory">
         <b>Route history unavailable</b>
-        <small>{watching?"Your own price history is available in Watching.":"Watch this search to collect prices over time."}</small>
+        <small>
+          {watching
+            ? "Your own price history is available in Watching."
+            : "Watch this search to collect prices over time."}
+        </small>
       </div>
     );
   const { prices, median, low, trend, lead } = market;
@@ -190,7 +194,7 @@ export function RouteHistory({ market, watching }) {
       </div>
       <div className="metrics">
         <div>
-          <small>Last recorded</small>
+          <small>Latest</small>
           <strong>${prices.at(-1)}</strong>
         </div>
         <div>
@@ -204,7 +208,8 @@ export function RouteHistory({ market, watching }) {
       </div>
       <FareGraph {...market} />
       <small className="historyNote">
-        The lowest recorded fare was {lead} days before departure.
+        Last recorded {shortDate(Date.parse(market.end))}. The low was {lead}{" "}
+        days before departure.
         {trend !== null &&
           " The median of the last 7 observations " +
             (trend === 0

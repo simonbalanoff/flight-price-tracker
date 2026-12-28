@@ -207,7 +207,11 @@ export function Results({ result: r, refresh, rows, editor }) {
           {editor(target)}
         </div>
       )}
-      {rows===null && <div role="alert" className="inlineError">Watchlist unavailable. <button onClick={refresh}>Try again</button></div>}
+      {rows === null && (
+        <div role="alert" className="inlineError">
+          Watchlist unavailable. <button onClick={refresh}>Try again</button>
+        </div>
+      )}
       <ResultTabs active={tab} onChange={changeTab} count={options.length} />
       <div
         role="tabpanel"
@@ -224,9 +228,10 @@ export function Results({ result: r, refresh, rows, editor }) {
         {!options.length ? (
           <div className="card emptyState">
             <b>No matching flights</b>
-            <small>
-              Try a wider time or price range.
-            </small><button className="clearMatches" onClick={list.clear}>Show all flights</button>
+            <small>Try a wider time or price range.</small>
+            <button className="clearMatches" onClick={list.clear}>
+              Show all flights
+            </button>
           </div>
         ) : (
           <div className="card flightList">
@@ -253,13 +258,16 @@ export function Results({ result: r, refresh, rows, editor }) {
         aria-labelledby="explore-tab"
         hidden={tab !== "explore"}
       >
-        <h2>Compare options</h2>
+        <h2>Explore alternatives</h2>
         <small>
-          Check other dates, airports and bag estimates using your flight
-          filters. {r.back && "Date comparisons keep the same trip length."}
+          Comparisons use your current filters.
+          {r.back &&
+            " Date changes keep the same trip length and show starting prices."}
         </small>
-        <Nearby trip={r} list={list} today={todayISO()} />
-        <Explore trip={r} list={list} today={todayISO()} />
+        <div className="exploreTools">
+          <Nearby trip={r} list={list} today={todayISO()} />
+          <Explore trip={r} list={list} today={todayISO()} />
+        </div>
       </div>
       <div
         role="tabpanel"
@@ -273,7 +281,10 @@ export function Results({ result: r, refresh, rows, editor }) {
               <div>
                 <b>
                   {cheapest
-                    ? (r.back?"From ":"")+"$" + cheapest.price + " for your filters"
+                    ? (r.back ? "From " : "") +
+                      "$" +
+                      cheapest.price +
+                      " for your filters"
                     : "No matching fares"}
                 </b>
                 <small>
@@ -302,7 +313,8 @@ export function Results({ result: r, refresh, rows, editor }) {
             </div>
             {cheapest && !saved && !target && r.market && (
               <div className="advice">
-                <b>Watch search</b> tracks your filters. The chart below covers the whole route.
+                <b>Watch search</b> tracks your filters. The chart below covers
+                the whole route.
               </div>
             )}
             {cheapest && (saved || target > 0) && (
@@ -313,7 +325,7 @@ export function Results({ result: r, refresh, rows, editor }) {
                 depart={r.depart}
               />
             )}
-            <Timing result={{...r,watching:!!saved}} />
+            <Timing result={{ ...r, watching: !!saved }} />
           </>
         )}
       </div>

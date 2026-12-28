@@ -16,7 +16,7 @@ import "./navigation.css";
 import "./search.css";
 import "./results.css";
 import SearchHelp from "./SearchHelp";
-import {NotificationProvider} from "./EmailSettings";
+import { NotificationProvider } from "./EmailSettings";
 import "./polish.css";
 
 const display = (d) =>
@@ -77,9 +77,14 @@ function Router() {
       .catch(() => setAirportError(true));
     return () => clearInterval(timer);
   }, []);
-  return <NotificationProvider><App key={page} {...{ airports, airportError, rows, refresh }} /></NotificationProvider>;
+  return (
+    <NotificationProvider>
+      <App key={page} {...{ airports, airportError, rows, refresh }} />
+    </NotificationProvider>
+  );
 }
-const onWatchPage=()=>["#watching","#watching/notifications"].includes(location.hash);
+const onWatchPage = () =>
+  ["#watching", "#watching/notifications"].includes(location.hash);
 
 function App({ airports, airportError, rows, refresh }) {
   const [{ params, profilePage, resultsPage, parseDay, trip }] = useState(
@@ -136,12 +141,18 @@ function App({ airports, airportError, rows, refresh }) {
         }
       : trip;
 
-  const [watching, setWatching] = useState(
-    !!user && onWatchPage(),
-  );
+  const [watching, setWatching] = useState(!!user && onWatchPage());
 
-  const heading = watching?"Watching":profilePage?"My account":resultsPage?trip.origin+" to "+trip.destination:"Find a flight";
-  useEffect(()=>{document.title=heading+" | Flight Tracker"},[heading]);
+  const heading = watching
+    ? "Watching"
+    : profilePage
+      ? "My account"
+      : resultsPage
+        ? trip.origin + " to " + trip.destination
+        : "Find a flight";
+  useEffect(() => {
+    document.title = heading + " | Flight Tracker";
+  }, [heading]);
   const activeCount = rows?.filter((w) => w.status !== "ended").length || 0;
   useEffect(() => {
     function sync() {
@@ -155,7 +166,18 @@ function App({ airports, airportError, rows, refresh }) {
     location.pathname === "/" ? sessionStorage.getItem("searchError") : null,
   );
   useEffect(() => {
-    if (toast) sessionStorage.removeItem("searchError");
+    if (!toast) return;
+    sessionStorage.removeItem("searchError");
+    const clear = () => setToast(null);
+    const escape = (e) => {
+      if (e.key === "Escape") clear();
+    };
+    window.addEventListener("input", clear, { once: true });
+    window.addEventListener("keydown", escape);
+    return () => {
+      window.removeEventListener("input", clear);
+      window.removeEventListener("keydown", escape);
+    };
   }, [toast]);
   const [result, setResult] = useState({});
   const [busy, setBusy] = useState(resultsPage);
@@ -164,8 +186,8 @@ function App({ airports, airportError, rows, refresh }) {
     const controller = new AbortController();
     function failed(message) {
       if (controller.signal.aborted) return;
-      if(user && onWatchPage()){
-        history.replaceState(null,"","/#watching");
+      if (user && onWatchPage()) {
+        history.replaceState(null, "", "/#watching");
         window.dispatchEvent(new Event("appnavigate"));
         return;
       }
@@ -222,7 +244,12 @@ function App({ airports, airportError, rows, refresh }) {
   }, []);
   return (
     <>
-      <button className="skipContent" onClick={()=>document.getElementById("content").focus()}>Skip to content</button>
+      <button
+        className="skipContent"
+        onClick={() => document.getElementById("content").focus()}
+      >
+        Skip to content
+      </button>
       <header className="appHeader">
         <nav aria-label="Main">
           <a className="brand" href="/" aria-label="Flight Tracker home">
@@ -242,7 +269,7 @@ function App({ airports, airportError, rows, refresh }) {
                   "",
                   location.pathname + location.search,
                 );
-                window.scrollTo(0,0);
+                window.scrollTo(0, 0);
                 setWatching(false);
               }}
             >
@@ -263,7 +290,7 @@ function App({ airports, airportError, rows, refresh }) {
                     "",
                     location.pathname + location.search + "#watching",
                   );
-                window.scrollTo(0,0);
+                window.scrollTo(0, 0);
                 setWatching(true);
               }}
             >
@@ -293,7 +320,11 @@ function App({ airports, airportError, rows, refresh }) {
           {profilePage && <Profile airports={airports} />}
           {!resultsPage && !profilePage && (
             <>
-              <SearchHelp guest={!user} first={!params.has("origin")&&(!user||rows?.length===0)} canReset={params.has("origin")}/>
+              <SearchHelp
+                guest={!user}
+                first={!params.has("origin") && (!user || rows?.length === 0)}
+                canReset={params.has("origin")}
+              />
               <SearchForm trip={defaults} {...{ airports, airportError }} />
               {user && <Recent />}
             </>
@@ -304,10 +335,7 @@ function App({ airports, airportError, rows, refresh }) {
                 <a href={"/" + location.search}>← Back to search</a>
                 {result.fares && (
                   <div className="fareRefresh">
-                    <small>
-                      Checked{" "}
-                      {result.checkedAt}
-                    </small>
+                    <small>Checked {result.checkedAt}</small>
                     <button
                       title="Refresh fares"
                       onClick={() => {

@@ -81,9 +81,16 @@ export function Theme() {
     () => localStorage.getItem("guest-theme") || "system",
   );
   const theme = user?.theme || guestTheme;
-  const dark =
-    theme === "dark" ||
-    (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+  const [systemDark, setSystemDark] = useState(
+    () => matchMedia("(prefers-color-scheme: dark)").matches,
+  );
+  useEffect(() => {
+    const media = matchMedia("(prefers-color-scheme: dark)");
+    const sync = (e) => setSystemDark(e.matches);
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
+  const dark = theme === "dark" || (theme === "system" && systemDark);
   useLayoutEffect(() => {
     localStorage.setItem("last-theme", theme);
     document.documentElement.dataset.theme = dark ? "dark" : "light";
@@ -110,7 +117,23 @@ export function Theme() {
     </button>
   );
 }
+function recentSummary(url) {
+  const q = new URL(url, location.origin).searchParams;
+  const count = Number(q.get("adults") || 1) + Number(q.get("children") || 0);
+  const max = q.get("maxStops");
+  return [
+    count + (count === 1 ? " traveler" : " travelers"),
+    (q.get("cabin") || "economy").replace("-", " "),
+    q.get("codes")?.replaceAll(",", ", "),
+    max === "0" ? "Nonstop" : max ? "Up to " + max + " stops" : "",
+    ...q.getAll("show"),
+    q.get("target") ? "$" + q.get("target") + " target" : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
 export function Recent() {
+  const [error, setError] = useState("");
   const [rows, setRows] = useState([]);
   useEffect(() => {
     fetch("/api/recent")
@@ -127,14 +150,20 @@ export function Recent() {
         <b>Recent searches</b>
         <button
           onClick={async () => {
-            const res = await fetch("/api/recent", { method: "DELETE" });
-            if (res.ok) setRows([]);
+            try {
+              const res = await fetch("/api/recent", { method: "DELETE" });
+              if (!res.ok) throw Error();
+              setRows([]);
+            } catch {
+              setError("Couldn’t clear your recent searches. Try again.");
+            }
           }}
         >
-          Clear
+          Clear recent searches
         </button>
       </div>
       <div>
+        {error && <small role="alert">{error}</small>}
         {rows.map((r) => (
           <a
             className="card"
@@ -147,6 +176,11 @@ export function Recent() {
           >
             <b>{r.label}</b>
             <small>{r.dates}</small>
+            <small>
+              {new Date(r.depart + "T00:00:00") < now
+                ? "Choose new dates"
+                : recentSummary(r.url)}
+            </small>
           </a>
         ))}
       </div>

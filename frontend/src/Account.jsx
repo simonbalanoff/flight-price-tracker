@@ -48,7 +48,7 @@ function Session({ children }) {
   const [error, setError] = useState(false);
   const [mode, setMode] = useState("closed");
   const dialog = useRef(null);
-  const [intent,setIntent]=useState("");
+  const [intent, setIntent] = useState("");
   const [email, setEmail] = useState("");
   useEffect(() => {
     if (mode !== "closed") dialog.current?.querySelector("input")?.focus();
@@ -85,7 +85,7 @@ function Session({ children }) {
       navigate("/profile");
       return;
     }
-    setIntent(typeof reason==="string"?reason:"");
+    setIntent(typeof reason === "string" ? reason : "");
     setMode(setup ? "register" : "login");
     dialog.current.showModal();
   }
@@ -123,7 +123,7 @@ function Session({ children }) {
         {mode !== "closed" && (
           <AccountPanel
             key={mode}
-            {...{ user, setup, mode, setMode, email, setEmail,intent }}
+            {...{ user, setup, mode, setMode, email, setEmail, intent }}
             close={() => dialog.current.close()}
           />
         )}
@@ -281,8 +281,9 @@ function AccountPanel({
         setSaved(true);
         return;
       } else await send(mode, fields);
-      if(intent==="watching")history.replaceState(null,"","/#watching");
-      if(intent==="watch")history.replaceState({resumeWatch:true},"",location.href);
+      if (intent === "watching") history.replaceState(null, "", "/#watching");
+      if (intent === "watch")
+        history.replaceState({ resumeWatch: true }, "", location.href);
       finish();
     });
   }
@@ -305,7 +306,7 @@ function AccountPanel({
           />
           <div className="defaultPair">
             <label>
-              Default max stops
+              Max stops
               <select name="maxStops" defaultValue={user.maxStops ?? ""}>
                 <option value="">Any</option>
                 <option value="0">Nonstop</option>
@@ -315,7 +316,7 @@ function AccountPanel({
               </select>
             </label>
             <label>
-              Default cabin
+              Cabin
               <select name="cabin" defaultValue={user.cabin}>
                 <option value="economy">Economy</option>
                 <option value="premium-economy">Premium economy</option>
@@ -431,7 +432,7 @@ function AccountPanel({
               ) : (
                 <KeyRound size={18} />
               )}
-              {mode === "settings" ? "Preferences" : title}
+              {mode === "settings" ? "Search defaults" : title}
             </h2>
             {form}
             {alert}
@@ -452,8 +453,10 @@ function AccountPanel({
                   ? "Change password"
                   : "Back to preferences"}
               </button>
+              <a className="notificationLink" href="/#watching/notifications">
+                Email notifications
+              </a>
             </section>
-}
             {user.owner && (
               <section className="card">
                 <h2>
@@ -475,7 +478,11 @@ function AccountPanel({
       <small>
         {setup
           ? "Use the local owner code to claim the existing watches and price history."
-          : intent==="watch"?"Sign in to watch this search. Your filters will be kept.":intent==="watching"?"Sign in to see tracked fares and manage alerts.":"Access your watched trips and email preferences."}
+          : intent === "watch"
+            ? "Sign in to watch this search. Your filters will be kept."
+            : intent === "watching"
+              ? "Sign in to see tracked fares and manage alerts."
+              : "Access your watched trips and email preferences."}
       </small>
       {form}
       {alert}
@@ -501,7 +508,7 @@ function EmailLink() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    document.title="Account access | Flight Tracker";
+    document.title = "Account access | Flight Tracker";
     if (location.hash)
       history.replaceState({ accountToken: token }, "", "/account");
     document.documentElement.dataset.theme =
@@ -585,9 +592,15 @@ function EmailLink() {
             )}
             {error && <p role="alert">{error}</p>}
             {error && !details && (
-              <><small>Joining for the first time? Ask the owner for a new invitation.</small><button className="forgotLink" onClick={() => setRecover(true)}>
-                Request a new password reset link
-              </button></>
+              <>
+                <small>
+                  Joining for the first time? Ask the owner for a new
+                  invitation.
+                </small>
+                <button className="forgotLink" onClick={() => setRecover(true)}>
+                  Request a new password reset link
+                </button>
+              </>
             )}
           </>
         )}

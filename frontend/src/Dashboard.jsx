@@ -29,10 +29,7 @@ import { filterLabels } from "./filters";
 import { savedStops, stopSummary, searchUrl } from "./WatchSearch";
 import { groups, watchOrder, change, confirmStop } from "./watchView";
 import "./dashboard.css";
-import EmailSettings, {
-
-  useNotificationStatus,
-} from "./EmailSettings";
+import EmailSettings, { useNotificationStatus } from "./EmailSettings";
 
 const icons = [Eye, TrendingDown, CheckCircle2, AlertCircle, Archive];
 const status = {
@@ -379,7 +376,9 @@ export default function Dashboard({ rows, refresh, airports }) {
   const [focus, setFocus] = useState("Active");
   const [sort, setSort] = useState("Departure");
   const [query, setQuery] = useState("");
-  const [settings, setSettings] = useState(location.hash==="#watching/notifications");
+  const [settings, setSettings] = useState(
+    location.hash === "#watching/notifications",
+  );
   const cities = useMemo(
     () => new Map(airports.map((a) => [a.code, a.city])),
     [airports],
@@ -409,115 +408,121 @@ export default function Dashboard({ rows, refresh, airports }) {
     })
     .sort(watchOrder(sort));
   return (
-
-      <section className="dashboard">
-        <div className="dashHeader">
-          <div>
-            <h1>Watching</h1>
-            <small>Checks every 6 hours while the server runs</small>
-          </div>
-          <button
-            aria-expanded={settings}
-            onClick={() => setSettings(!settings)}
-          >
-            <Bell size={16} />
-            Notifications
-            <ChevronDown size={14} />
+    <section className="dashboard">
+      <div className="dashHeader">
+        <div>
+          <h1>Watching</h1>
+          <small>Checks every 6 hours while the server runs</small>
+        </div>
+        <button aria-expanded={settings} onClick={() => setSettings(!settings)}>
+          <Bell size={16} />
+          Notifications
+          <ChevronDown size={14} />
+        </button>
+      </div>
+      {settings && (
+        <div className="card alertSettings">
+          <EmailSettings refresh={refresh} />
+        </div>
+      )}
+      {message && (
+        <div className="dashboardMessage" role="status">
+          {message}
+          <button onClick={() => report("")} aria-label="Dismiss">
+            ×
           </button>
         </div>
-        {settings && (
-          <div className="card alertSettings">
-            <EmailSettings refresh={refresh} />
-          </div>
-        )}
-        {message && (
-          <div className="dashboardMessage" role="status">
-            {message}
-            <button onClick={() => report("")} aria-label="Dismiss">
-              ×
-            </button>
-          </div>
-        )}
-        {rows === undefined ? (
-          <p role="status">Loading watches…</p>
-        ) : !rows ? (
-          <div className="card emptyState">
-            Watchlist unavailable.<button onClick={refresh}>Try again</button>
-          </div>
-        ) : !rows.length ? (
-          <div className="card emptyState">
-            <h2>Track your first trip</h2>
-            <p>
-              Search for a flight, then choose <b>Watch search</b> to track the lowest matching price. Set up email alerts under <b>Notifications</b>.
-            </p>
-            <a href="/">Find flights →</a>
-          </div>
-        ) : (
-          <>
-            <div className="dashTabs">
-              {Object.entries(groups).map(([label, test], i) => {
-                const Icon = icons[i];
-                return (
-                  <button
-                    key={label}
-                    aria-pressed={focus === label}
-                    onClick={() => setFocus(label)}
-                  >
-                    <Icon size={16} />
-                    {label}
-                    <b>{rows.filter(test).length}</b>
-                  </button>
-                );
-              })}
-            </div>
-            <div className="dashTools">
-              <label>
-                <Search size={16} />
-                <input
-                  type="search"
-                  aria-label="Search watches"
-                  placeholder="Route, city or airline"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                />
-              </label>
-              <select
-                aria-label="Sort watches"
-                value={sort}
-                onChange={(e) => setSort(e.target.value)}
-              >
-                {[
-                  "Departure",
-                  "Biggest drop",
-                  "Lowest price",
-                  "Recently checked",
-                ].map((name) => (
-                  <option key={name}>{name}</option>
-                ))}
-              </select>
-            </div>
-            {visible.map((w) => (
-              <WatchCard
-                key={w.id}
-                {...{ w, refresh, airports, cities, report }}
-              />
-            ))}
-            {!visible.length && (
-              <div className="card emptyState">
-                {query ? "No watches match this search." : {"Price drops":"No fares dropped at the last check.","Target met":"No fares are at or below your targets.","Needs attention":"All active watches are up to date.",Archived:"No archived watches. Archive a watch to pause checks and keep its history.",Active:"Your watches are archived."}[focus]}
+      )}
+      {rows === undefined ? (
+        <p role="status">Loading watches…</p>
+      ) : !rows ? (
+        <div className="card emptyState">
+          Watchlist unavailable.<button onClick={refresh}>Try again</button>
+        </div>
+      ) : !rows.length ? (
+        <div className="card emptyState">
+          <h2>Track your first trip</h2>
+          <p>
+            Search for a flight, then choose <b>Watch search</b> to track the
+            lowest matching price. Set up email alerts under{" "}
+            <b>Notifications</b>.
+          </p>
+          <a href="/">Find flights →</a>
+        </div>
+      ) : (
+        <>
+          <div className="dashTabs">
+            {Object.entries(groups).map(([label, test], i) => {
+              const Icon = icons[i];
+              return (
                 <button
-                  onClick={() => {
-                    setQuery("");
-                    setFocus(rows.some(groups.Active) ? "Active" : "Archived");
-                  }}
+                  key={label}
+                  aria-pressed={focus === label}
+                  onClick={() => setFocus(label)}
                 >
-                  Show watches
+                  <Icon size={16} />
+                  {label}
+                  <b>{rows.filter(test).length}</b>
                 </button>
-              </div>
-            )}
-          </>
-        )}
-      </section>
-
+              );
+            })}
+          </div>
+          <div className="dashTools">
+            <label>
+              <Search size={16} />
+              <input
+                type="search"
+                aria-label="Search watches"
+                placeholder="Route, city or airline"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </label>
+            <select
+              aria-label="Sort watches"
+              value={sort}
+              onChange={(e) => setSort(e.target.value)}
+            >
+              {[
+                "Departure",
+                "Biggest drop",
+                "Lowest price",
+                "Recently checked",
+              ].map((name) => (
+                <option key={name}>{name}</option>
+              ))}
+            </select>
+          </div>
+          {visible.map((w) => (
+            <WatchCard
+              key={w.id}
+              {...{ w, refresh, airports, cities, report }}
+            />
+          ))}
+          {!visible.length && (
+            <div className="card emptyState">
+              {query
+                ? "No watches match this search."
+                : {
+                    "Price drops": "No fares dropped at the last check.",
+                    "Target met": "No fares are at or below your targets.",
+                    "Needs attention": "All active watches are up to date.",
+                    Archived:
+                      "No archived watches. Archive a watch to pause checks and keep its history.",
+                    Active: "Your watches are archived.",
+                  }[focus]}
+              <button
+                onClick={() => {
+                  setQuery("");
+                  setFocus(rows.some(groups.Active) ? "Active" : "Archived");
+                }}
+              >
+                Show watches
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </section>
   );
 }

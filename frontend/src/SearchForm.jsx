@@ -115,8 +115,11 @@ export default function SearchForm({
   const [route, setRoute] = useState([trip.origin || "", trip.destination]);
   const [round, setRound] = useState(!!trip.back);
   const [dates, setDates] = useState({
-    from: asDate(trip.depart),
-    to: asDate(trip.back),
+    from: trip.depart >= iso(new Date()) ? asDate(trip.depart) : undefined,
+    to:
+      trip.depart >= iso(new Date()) && trip.back >= trip.depart
+        ? asDate(trip.back)
+        : undefined,
   });
   const [expanded, expand] = useState(false);
   const [error, setError] = useState("");
@@ -142,8 +145,23 @@ export default function SearchForm({
     const [origin, destination] = route.map((t) =>
       t.split(" · ")[0].trim().toUpperCase(),
     );
-    if (origin === destination)
-      return setError("Choose two different airports.");
+    const bad = [origin, destination].findIndex(
+      (code) =>
+        !/^[A-Z]{3}$/.test(code) ||
+        (airports.length && !airports.some((a) => a.code === code)),
+    );
+    if (bad >= 0 || origin === destination) {
+      e.currentTarget
+        .querySelectorAll(".route input")
+        [bad === 0 ? 0 : 1].focus();
+      return setError(
+        bad < 0
+          ? "Choose two different airports."
+          : "Select " +
+              (bad === 0 ? "a departure" : "an arrival") +
+              " airport from the list or enter a three-letter airport code.",
+      );
+    }
     if (
       !dates.from ||
       dates.from < today ||

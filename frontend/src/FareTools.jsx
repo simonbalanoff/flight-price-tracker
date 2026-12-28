@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { CalendarDays } from "lucide-react";
 import { matches } from "./filters";
@@ -17,6 +17,8 @@ export function Advice({ price, target, depart, history }) {
 }
 
 export function Nearby({ trip, list, today }) {
+  const controller = useRef(null);
+  useEffect(() => () => controller.current?.abort(), []);
   const [prices, setPrices] = useState({});
   const [busy, setBusy] = useState(false);
   const days = [-2, -1, 0, 1, 2]
@@ -26,9 +28,11 @@ export function Nearby({ trip, list, today }) {
     }))
     .filter((d) => d.depart >= today);
   async function load() {
+    controller.current = new AbortController();
     setPrices({});
     setBusy(true);
     for (const dates of days) {
+      if (controller.current.signal.aborted) break;
       if (dates.depart === trip.depart) continue;
       let fares = null;
       try {
@@ -41,7 +45,10 @@ export function Nearby({ trip, list, today }) {
             ...dates,
             preview: true,
           }),
-          signal: AbortSignal.timeout(20000),
+          signal: AbortSignal.any([
+            controller.current.signal,
+            AbortSignal.timeout(20000),
+          ]),
         });
         if (response.ok) fares = (await response.json()).fares || [];
       } catch {
@@ -68,7 +75,14 @@ export function Nearby({ trip, list, today }) {
       current,
       price: best?.price,
       url: "?" + q,
-      label: fares === null ? "Unavailable" : fares ? "No match" : "Checking…",
+      label:
+        fares === null
+          ? "Unavailable"
+          : fares
+            ? "No match"
+            : busy
+              ? "Checking…"
+              : "Not checked",
     };
   });
   const low = Math.min(...options.map((d) => d.price ?? Infinity));
@@ -81,18 +95,18 @@ export function Nearby({ trip, list, today }) {
     });
   return (
     <div className="nearby">
-      <button onClick={load} disabled={busy}>
+      <button onClick={() => (busy ? controller.current.abort() : load())}>
         <CalendarDays size={15} />
         {busy
-          ? "Checking dates…"
+          ? "Stop checking dates"
           : started
             ? "Refresh nearby dates"
-            : "Compare nearby dates"}
+            : "Check nearby dates"}
       </button>
       {started && (
         <>
           <small>
-            Same filters
+            Within two days
             {trip.back ? " · Same trip length · Starting round-trip fares" : ""}
             {base > low ? " · Save up to $" + (base - low) : ""}
           </small>

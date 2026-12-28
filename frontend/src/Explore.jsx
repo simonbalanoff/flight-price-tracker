@@ -124,10 +124,10 @@ export function Explore({ trip, list, today }) {
     <div className="explore">
       <div className="toolButtons">
         {[
-          [CalendarDays, "Month"],
-          [MapPin, "Airports"],
-          [Luggage, "Fare details"],
-        ].map(([Icon, name]) => (
+          [CalendarDays, "Month", "Price calendar"],
+          [MapPin, "Airports", "Nearby airports"],
+          [Luggage, "Fare details", "Bags & fares"],
+        ].map(([Icon, name, label]) => (
           <button
             key={name}
             disabled={busy}
@@ -135,7 +135,7 @@ export function Explore({ trip, list, today }) {
             onClick={() => toggle(name)}
           >
             <Icon size={15} />
-            {name}
+            {label}
           </button>
         ))}
         {busy && <button onClick={() => active.current?.abort()}>Stop</button>}
@@ -172,9 +172,8 @@ export function Explore({ trip, list, today }) {
                 </small>
               </div>
               <small>
-                One lookup per day · Current filters
-                {trip.back ? " · Same trip length, starting prices" : ""}.
-                Select a date to search.
+                Choose a date to search, or check the whole month. Each day
+                takes a separate lookup.
               </small>
               <div className="fareGrid">
                 {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((d) => (
@@ -189,6 +188,15 @@ export function Explore({ trip, list, today }) {
                         : undefined
                     }
                     className={prices[i] === low ? "cheap" : ""}
+                    aria-label={
+                      d +
+                      " " +
+                      (prices[i]
+                        ? "$" + prices[i]
+                        : d < today
+                          ? "Past date"
+                          : "Search flights")
+                    }
                     aria-current={d === trip.depart ? "date" : undefined}
                     href={d >= today ? link(dates(d)) : undefined}
                   >
@@ -202,26 +210,27 @@ export function Explore({ trip, list, today }) {
           {panel === "Airports" && (
             <>
               <small>
-                Within 100 miles of each airport · Some smaller airports have no
-                scheduled service.
+                Choose a different airport within 100 miles to compare fares.
               </small>
               <div className="toolButtons">
                 {["origin", "destination"].map((field) => (
-                  <select
-                    aria-label={"Alternate " + field}
-                    key={field}
-                    value={route[field]}
-                    onChange={(e) =>
-                      setRoute({ ...route, [field]: e.target.value })
-                    }
-                  >
-                    <option>{trip[field]}</option>
-                    {choices[field]?.map((a) => (
-                      <option key={a.code} value={a.code}>
-                        {a.code} · {a.miles} mi · {a.name}
-                      </option>
-                    ))}
-                  </select>
+                  <label className="alternativeAirport" key={field}>
+                    {field === "origin" ? "From" : "To"}
+                    <select
+                      aria-label={"Alternate " + field}
+                      value={route[field]}
+                      onChange={(e) =>
+                        setRoute({ ...route, [field]: e.target.value })
+                      }
+                    >
+                      <option>{trip[field]}</option>
+                      {choices[field]?.map((a) => (
+                        <option key={a.code} value={a.code}>
+                          {a.code} · {a.miles} mi · {a.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                 ))}
                 <button
                   disabled={
@@ -248,7 +257,7 @@ export function Explore({ trip, list, today }) {
                     href={link({ origin, destination })}
                   >
                     {origin} → {destination} · {label(results[key], price)}{" "}
-                    {price < original && " · Save $" + (original - price)} ↗
+                    {price < original && " · Save $" + (original - price)} →
                   </a>
                 );
               })}
