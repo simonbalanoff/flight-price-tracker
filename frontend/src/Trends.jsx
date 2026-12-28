@@ -173,12 +173,12 @@ function FareGraph({ prices, start, end }) {
   );
 }
 
-export function RouteHistory({ market }) {
+export function RouteHistory({ market, watching }) {
   if (!market)
     return (
       <div className="card noHistory">
         <b>Route history unavailable</b>
-        <small>Watch this search to collect your own prices over time.</small>
+        <small>{watching?"Your own price history is available in Watching.":"Watch this search to collect prices over time."}</small>
       </div>
     );
   const { prices, median, low, trend, lead } = market;
@@ -190,7 +190,7 @@ export function RouteHistory({ market }) {
       </div>
       <div className="metrics">
         <div>
-          <small>Latest</small>
+          <small>Last recorded</small>
           <strong>${prices.at(-1)}</strong>
         </div>
         <div>
@@ -204,7 +204,7 @@ export function RouteHistory({ market }) {
       </div>
       <FareGraph {...market} />
       <small className="historyNote">
-        The low was recorded {lead} days before departure.
+        The lowest recorded fare was {lead} days before departure.
         {trend !== null &&
           " The median of the last 7 observations " +
             (trend === 0
@@ -249,7 +249,7 @@ export function BookingWindow({ result: r }) {
           target="_blank"
           rel="noreferrer"
         >
-          Google Flights study · 4–16 day round trips ↗
+          Google Flights study · 4–16 day trips ↗
         </a>
       </div>
     </div>
