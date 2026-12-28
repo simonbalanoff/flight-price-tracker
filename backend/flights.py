@@ -1,7 +1,8 @@
 """Adapter for the two outbound groups in Google Flights' embedded data."""
 import json
+import logging
 import time
-from .links import itinerary, selected_legs
+from .links import itinerary, selected_legs, encoded, integer, message
 from types import SimpleNamespace
 from urllib.parse import parse_qsl, urlsplit
 from fast_flights.querying import Query
@@ -19,6 +20,8 @@ def fetch_flights_html(query, url):
     client = Client(impersonate="chrome_145", impersonate_os="macos", referer=True,
                     cookie_store=True, timeout=8, connect_timeout=5)
     response = client.get(url, params=query.params())
+    if response.status_code in (500, 502, 503, 504):
+        raise IncompleteResponse(f"HTTP {response.status_code}")
     if response.status_code != 200:
         raise RuntimeError(f"Flight provider returned HTTP {response.status_code}")
     if response.text and ("unusual traffic" in response.text.lower() or "/sorry/" in str(response.url)):
@@ -36,7 +39,7 @@ def option(row, args):
     legs = flight[2]
     first, last = legs[0], legs[-1]
     amount = row[1][0][1]
-    if (not isinstance(amount, int) or amount <= 0 or first[3] != args.origin
+    if (type(amount) is not int or amount <= 0 or first[3] != args.origin
             or last[6] != args.destination or date(*first[20]) != args.depart
             or not accepts_stops(args, len(legs) - 1)
             or (args.airline and flight[0] not in args.airline)):
@@ -113,32 +116,32 @@ class IncompleteResponse(ValueError):
 
 
 def _parse_payload(html):
-    script = LexborHTMLParser(html).css_first(r"script.ds\:1")
-    data = script.text().partition("data:")[2].rsplit(",", 1)[0] if script else ""
-    if not data:
-        raise IncompleteResponse("Missing flights data")
-    payload = json.loads(data.removesuffix("errorHasStatus: true").rstrip(","))
-    if not isinstance(payload, list) or len(payload) < 4:
-        raise IncompleteResponse("Incomplete flight data")
-    return payload
-
-
-def _fare_payload(query):
-    # The generic Flights URL sometimes returns the homepage. Selected outbound
-    # queries work best on that URL, so try it first for the return leg.
-    urls = (URL + "/search", URL)
-    if isinstance(query, ReturnQuery):
-        urls = urls[::-1]
-    for attempt, url in enumerate(urls):
+    page = LexborHTMLParser(html)
+    reason = "missing search script"
+    title = page.css_first("title")
+    if title and "verifying" in title.text().lower():
+        reason = "verification page"
+    for script in page.css(r"script.ds\:1"):
+        data = script.text().partition("data:")[2].lstrip()
         try:
-            return _parse_payload(fetch_flights_html(query, url))
-        except Exception as exc:
-            transient = isinstance(exc, (IncompleteResponse, TimeoutError, ConnectionResetError)) or any(
-                word in str(exc).lower() for word in
-                ("timeout", "timed out", "connection reset", "temporarily unavailable"))
-            if attempt or not transient:
-                raise
-            time.sleep(0.6)
+            payload, _ = json.JSONDecoder().raw_decode(data)
+        except ValueError:
+            reason = "invalid search JSON"
+            continue
+        if isinstance(payload, list) and len(payload) >= 4:
+            return payload
+        reason = "incomplete search data"
+    raise IncompleteResponse(reason)
+
+
+def _airport_query(query):
+    info = query.pb()
+    for segment in info.data:
+        for airport in (segment.from_airport, segment.to_airport):
+            airport.MergeFromString(integer(1, 1))
+    data = integer(1, 28) + integer(2, 2) + info.SerializeToString()
+    data += integer(14, 1) + message(16, integer(1, 2**64 - 1))
+    return SimpleNamespace(params=lambda: dict(query.params(), tfs=encoded(data)))
 
 
 def _lookup(query, args, outbound):
@@ -148,11 +151,44 @@ def _lookup(query, args, outbound):
         request = ReturnQuery(outbound["itinerary"])
         criteria = SimpleNamespace(**{**vars(args), "origin": args.destination,
                                       "destination": args.origin, "depart": args.back})
-    payload = _fare_payload(request)
+    attempts = ((request, URL), (request, URL + "/search")) if outbound else (
+        (_airport_query(query), URL + "/search"), (query, URL), (query, URL + "/search"))
+    empty = None
+    for index, (search, url) in enumerate(attempts):
+        try:
+            payload = _parse_payload(fetch_flights_html(search, url))
+            result = _options(payload, criteria, query, args, outbound)
+            if result[0]:
+                return result
+            empty = result
+            reason = "no matching fares"
+        except Exception as exc:
+            if isinstance(exc, IncompleteResponse):
+                reason = str(exc)
+            elif isinstance(exc, (TimeoutError, ConnectionResetError)) or any(
+                    word in str(exc).lower() for word in
+                    ("timeout", "timed out", "connection reset", "temporarily unavailable")):
+                reason = "transport failure"
+            else:
+                raise
+        logging.getLogger(__name__).warning("Flights attempt %d on %s: %s", index + 1, url, reason)
+        if index + 1 < len(attempts):
+            time.sleep(0.4)
+    if empty is not None:
+        return empty
+    raise IncompleteResponse(reason)
+
+
+def _options(payload, criteria, query, args, outbound):
     found = {}
     malformed = 0
     for group in payload[2:4]:
-        for row in (group and group[0]) or []:
+        if not group:
+            continue
+        if not isinstance(group, list) or not isinstance(group[0], list):
+            malformed += 1
+            continue
+        for row in group[0]:
             try:
                 item = option(row, criteria)
             except (TypeError, IndexError, ValueError, KeyError):
@@ -171,5 +207,5 @@ def _lookup(query, args, outbound):
                     outbound=outbound["segments"] if outbound else None)
                 found[item["id"]] = item
     if malformed and not found:
-        raise ValueError("Unreadable fare data")
+        raise IncompleteResponse("Unreadable fare data")
     return sorted(found.values(), key=lambda f: f["price"]), None if outbound else insights(payload, args)
