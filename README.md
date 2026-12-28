@@ -42,7 +42,7 @@ Choose a schedule, a minimum percentage drop or a target price alert in **Accoun
 
 ## Sharing with friends and family
 
-Anyone can search as a guest. Friends and family join by email invitation and get their own watches, recent searches and notification settings. Each person can also save a home airport, preferred cabin and maximum number of stops.
+Flight Tracker is invite-only. Friends and family sign in to search and get their own watches, recent searches and notification settings. Each person can also save a home airport, preferred cabin and maximum number of stops.
 
 ---
 

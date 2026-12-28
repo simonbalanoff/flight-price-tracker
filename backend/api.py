@@ -26,8 +26,6 @@ airport_json = json.dumps([[code, a["city"], a["name"], a["country"]]
 @api.get("/airports")
 def directory():
     response = Response(airport_json, mimetype="application/json")
-    response.cache_control.public = True
-    response.cache_control.max_age = 86400
     response.add_etag()
     return response.make_conditional(request)
 

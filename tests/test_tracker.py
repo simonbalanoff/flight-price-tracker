@@ -44,14 +44,15 @@ class Accounts(TestCase):
         return code
 
     @patch("backend.flights.fetch")
-    def test_guests_can_search_but_cannot_read_or_write_private_data(self, fetch):
+    def test_signed_out_requests_cannot_search_or_access_user_data(self, fetch):
         fetch.return_value = self.fares
         result = self.guest.post("/api/search", json=self.trip)
-        self.assertEqual(result.status_code,200)
-        for path in ("history","watches","alerts","recent"):
+        self.assertEqual(result.status_code,401)
+        fetch.assert_not_called()
+        for path in ("history","watches","alerts","recent","airports","nearby/ORD"):
             self.assertEqual(self.guest.get("/api/"+path).status_code,401)
-        for path in ("watches","invitations","alerts"):
-            self.assertEqual(self.guest.post("/api/"+path,json={"token":result.json["token"]}).status_code,401)
+        for path in ("watches","invitations","alerts","returns"):
+            self.assertEqual(self.guest.post("/api/"+path,json={"token":"unknown"}).status_code,401)
         self.assertEqual(self.guest.delete("/api/watches/1").status_code,401)
         sign_up(self.owner)
         self.assertEqual(self.owner.get("/api/history").json,[])
@@ -185,3 +186,16 @@ class EmailUpdates(TestCase):
             self.assertEqual(db.execute("SELECT tries FROM mail_queue").fetchone()[0],1)
             self.client.delete("/api/watches/"+str(self.key))
             self.assertEqual(db.execute("SELECT count(*) FROM mail_queue").fetchone()[0],0)
+
+
+class FareLookup(TestCase):
+    @patch("backend.flights.time.sleep")
+    @patch("backend.flights.fetch_flights_html")
+    def test_landing_page_retries_but_real_empty_results_do_not(self, fetch, sleep):
+        from backend import flights
+        empty = '<script class="ds:1">cb({data:[null,null,null,null],sideChannel:{}})</script>'
+        fetch.side_effect = ["<html>Flights</html>", empty, empty]
+        self.assertEqual(flights._fare_payload(None), [None] * 4)
+        self.assertEqual(flights._fare_payload(None), [None] * 4)
+        self.assertEqual(fetch.call_count, 3)
+        sleep.assert_called_once()

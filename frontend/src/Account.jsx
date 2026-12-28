@@ -1,14 +1,13 @@
 import { navigate } from "./navigation";
 import EmailSettings from "./EmailSettings";
 import Airport from "./Airport";
-import { createContext, useContext, useRef, useState, useEffect } from "react";
+import { createContext, useContext, useState, useEffect } from "react";
 import {
   Bell,
   KeyRound,
   SlidersHorizontal,
   UserRound,
   LogOut,
-  X,
   UserPlus,
   Plane,
   Eye,
@@ -48,13 +47,8 @@ export function Accounts({ children }) {
 function Session({ children }) {
   const [session, setSession] = useState(null);
   const [error, setError] = useState(false);
-  const [mode, setMode] = useState("closed");
-  const dialog = useRef(null);
-  const [intent, setIntent] = useState("");
+  const [mode, setMode] = useState("login");
   const [email, setEmail] = useState("");
-  useEffect(() => {
-    if (mode !== "closed") dialog.current?.querySelector("input")?.focus();
-  }, [mode]);
   useEffect(() => {
     fetch("/api/session")
       .then((r) => {
@@ -82,15 +76,7 @@ function Session({ children }) {
     );
   if (!session) return <main role="status">Loading Flight Tracker…</main>;
   const { user, setup } = session;
-  function open(reason) {
-    if (user) {
-      navigate("/profile");
-      return;
-    }
-    setIntent(typeof reason === "string" ? reason : "");
-    setMode(setup ? "register" : "login");
-    dialog.current.showModal();
-  }
+  const open = () => navigate("/profile");
   return (
     <Account.Provider
       value={{
@@ -103,33 +89,26 @@ function Session({ children }) {
           })),
       }}
     >
-      {children}
-      <dialog
-        className="account access"
-        ref={dialog}
-        aria-labelledby="account-title"
-        onClose={() => {
-          setMode("closed");
-          setEmail("");
-        }}
-      >
-        {mode !== "closed" && (
-          <div className="accessBrand">
-            <Plane size={19} />
-            Flight Tracker
-            <button aria-label="Close" onClick={() => dialog.current.close()}>
-              <X size={18} />
-            </button>
-          </div>
-        )}
-        {mode !== "closed" && (
-          <AccountPanel
-            key={mode}
-            {...{ user, setup, mode, setMode, email, setEmail, intent }}
-            close={() => dialog.current.close()}
-          />
-        )}
-      </dialog>
+      {user ? (
+        children
+      ) : (
+        <main className="profilePage accessPage">
+          <section
+            className="card account access"
+            aria-labelledby="account-title"
+          >
+            <div className="accessBrand">
+              <Plane size={19} />
+              Flight Tracker
+            </div>
+            <AccountPanel
+              key={mode}
+              {...{ user, setup, setMode, email, setEmail }}
+              mode={setup ? "register" : mode}
+            />
+          </section>
+        </main>
+      )}
     </Account.Provider>
   );
 }
@@ -238,11 +217,9 @@ function AccountPanel({
   setup,
   mode,
   setMode,
-  close,
   airports,
   email,
   setEmail,
-  intent,
 }) {
   const { updateUser } = useAccount();
   const [saved, setSaved] = useState(false);
@@ -283,9 +260,6 @@ function AccountPanel({
         setSaved(true);
         return;
       } else await send(mode, fields);
-      if (intent === "watching") history.replaceState(null, "", "/#watching");
-      if (intent === "watch")
-        history.replaceState({ resumeWatch: true }, "", location.href);
       finish();
     });
   }
@@ -349,12 +323,6 @@ function AccountPanel({
                   spellCheck="false"
                 />
               </label>
-              {setup && (
-                <small>
-                  Run this in the project folder for a 30-minute code.
-                  <code>.venv/bin/python -m flask --app app owner-code</code>
-                </small>
-              )}
             </>
           )}
           {user ? (
@@ -499,23 +467,18 @@ function AccountPanel({
       </div>
       <small>
         {setup
-          ? "Use the local owner code to claim the existing watches and price history."
-          : intent === "watch"
-            ? "Sign in to watch this search. Your filters will be kept."
-            : intent === "watching"
-              ? "Sign in to see tracked fares and manage alerts."
-              : "Access your watched trips and email preferences."}
+          ? "Enter your private owner code to set up the first account."
+          : "Sign in to search flights and manage your watches."}
       </small>
       {form}
       {alert}
-      <div className="accountLinks">
-        {!setup && (
+      {!setup && (
+        <div className="accountLinks">
           <small>
             New here? Open your invitation email to create an account.
           </small>
-        )}
-        <button onClick={close}>Continue as guest</button>
-      </div>
+        </div>
+      )}
     </>
   );
 }

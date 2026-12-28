@@ -44,7 +44,7 @@ def response_headers(response):
         "default-src 'self'; style-src 'self' 'unsafe-inline'; "
         "object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
     )
-    if request.path.startswith("/api/") and request.path != "/api/airports":
+    if request.path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store"
     return response
 

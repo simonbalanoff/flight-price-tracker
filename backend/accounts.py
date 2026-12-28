@@ -54,8 +54,7 @@ def identify():
             return {"error": "Cross-site requests are disabled."}, 403
         if request.method != "DELETE" and not request.is_json:
             return {"error": "Expected JSON."}, 415
-    public = {"api.search", "api.directory", "api.nearby", "api.return_options",
-              "accounts.session", "accounts.authenticate", "accounts.logout"}
+    public = {"accounts.session", "accounts.authenticate", "accounts.logout"}
     if request.path=="/api/forgot-password" or request.endpoint=="accounts.account_link":
         return
     if request.endpoint not in public and not g.uid:

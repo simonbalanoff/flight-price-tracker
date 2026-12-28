@@ -15,7 +15,7 @@ const steps = [
   [
     Eye,
     "Watch a search",
-    "Sign in and choose Watch search to track the lowest fare matching your filters. Checks run every six hours while the server is running.",
+    "Choose Watch search to track the lowest fare matching your filters. Checks run every six hours while the server is running.",
   ],
   [
     Bell,
@@ -23,7 +23,7 @@ const steps = [
     "Set email defaults in Account under Notifications. Use the bell in Watching to customize or mute a trip. A target highlights deals without filtering out higher prices.",
   ],
 ];
-export default function SearchHelp({ guest, first, canReset }) {
+export default function SearchHelp({ first, canReset }) {
   const dialog = useRef(null);
   const [dismissed, setDismissed] = useState(
     () => localStorage.getItem("hide-search-tip") === "1",
@@ -47,9 +47,7 @@ export default function SearchHelp({ guest, first, canReset }) {
       {first && !dismissed && (
         <div className="firstSearch">
           <span>
-            {guest
-              ? "Search as a guest. Sign in to watch prices and get email alerts."
-              : "Choose Watch search in your results to start tracking prices."}
+            Choose Watch search in your results to start tracking prices.
           </span>
           <button
             type="button"
@@ -82,11 +80,6 @@ export default function SearchHelp({ guest, first, canReset }) {
             </div>
           </section>
         ))}
-        {guest && (
-          <small>
-            Accounts are invitation only. Open your invitation email to join.
-          </small>
-        )}
       </dialog>
     </>
   );

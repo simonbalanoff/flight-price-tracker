@@ -1,6 +1,5 @@
 """Adapter for the two outbound groups in Google Flights' embedded data."""
 import json
-import logging
 import time
 from .links import itinerary, selected_legs
 from types import SimpleNamespace
@@ -15,11 +14,11 @@ from primp import Client
 from selectolax.lexbor import LexborHTMLParser
 
 
-def fetch_flights_html(query):
+def fetch_flights_html(query, url):
     # Bound provider waits so a stalled lookup cannot block the watch scheduler.
     client = Client(impersonate="chrome_145", impersonate_os="macos", referer=True,
                     cookie_store=True, timeout=8, connect_timeout=5)
-    response = client.get(URL, params=query.params())
+    response = client.get(url, params=query.params())
     if response.status_code != 200:
         raise RuntimeError(f"Flight provider returned HTTP {response.status_code}")
     if response.text and ("unusual traffic" in response.text.lower() or "/sorry/" in str(response.url)):
@@ -109,6 +108,39 @@ def fetch(query, args, *, outbound=None, recover=True):
     return options, market
 
 
+class IncompleteResponse(ValueError):
+    """The provider returned a landing page or stub instead of search data."""
+
+
+def _parse_payload(html):
+    script = LexborHTMLParser(html).css_first(r"script.ds\:1")
+    data = script.text().partition("data:")[2].rsplit(",", 1)[0] if script else ""
+    if not data:
+        raise IncompleteResponse("Missing flights data")
+    payload = json.loads(data.removesuffix("errorHasStatus: true").rstrip(","))
+    if not isinstance(payload, list) or len(payload) < 4:
+        raise IncompleteResponse("Incomplete flight data")
+    return payload
+
+
+def _fare_payload(query):
+    # The generic Flights URL sometimes returns the homepage. Selected outbound
+    # queries work best on that URL, so try it first for the return leg.
+    urls = (URL + "/search", URL)
+    if isinstance(query, ReturnQuery):
+        urls = urls[::-1]
+    for attempt, url in enumerate(urls):
+        try:
+            return _parse_payload(fetch_flights_html(query, url))
+        except Exception as exc:
+            transient = isinstance(exc, (IncompleteResponse, TimeoutError, ConnectionResetError)) or any(
+                word in str(exc).lower() for word in
+                ("timeout", "timed out", "connection reset", "temporarily unavailable"))
+            if attempt or not transient:
+                raise
+            time.sleep(0.6)
+
+
 def _lookup(query, args, outbound):
     criteria = args
     request = query
@@ -116,26 +148,7 @@ def _lookup(query, args, outbound):
         request = ReturnQuery(outbound["itinerary"])
         criteria = SimpleNamespace(**{**vars(args), "origin": args.destination,
                                       "destination": args.origin, "depart": args.back})
-    for attempt in range(2):
-        try:
-            html = fetch_flights_html(request)
-            break
-        except Exception as exc:
-            transient = isinstance(exc, (TimeoutError, ConnectionResetError)) or any(
-                word in str(exc).lower() for word in
-                ("timeout", "timed out", "connection reset", "temporarily unavailable"))
-            if attempt or not transient:
-                raise
-            time.sleep(0.6)
-    script = LexborHTMLParser(html).css_first(r"script.ds\:1")
-    if not script:
-        raise ValueError("Missing flights data")
-    data = script.text().split("data:", 1)[1].rsplit(",", 1)[0]
-    payload = json.loads(data.removesuffix("errorHasStatus: true").rstrip(","))
-    if not isinstance(payload, list) or len(payload)<4:
-        logging.warning("Fare response incomplete (status flag=%s, page bytes=%d)",
-                        "errorHasStatus" in data, len(html))
-        raise ValueError("Incomplete flight data")
+    payload = _fare_payload(request)
     found = {}
     malformed = 0
     for group in payload[2:4]:

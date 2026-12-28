@@ -27,6 +27,7 @@ const display = (d) =>
   });
 async function get(path) {
   const response = await fetch("/api/" + path);
+  if (response.status === 401) location.reload();
   if (!response.ok) throw Error("Could not load " + path);
   return response.json();
 }
@@ -338,7 +339,6 @@ function App({ airports, airportError, rows, refresh }) {
           {!resultsPage && !profilePage && (
             <>
               <SearchHelp
-                guest={!user}
                 first={!params.has("origin") && (!user || rows?.length === 0)}
                 canReset={params.has("origin")}
               />
