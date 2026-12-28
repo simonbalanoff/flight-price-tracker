@@ -19,7 +19,7 @@ def fetch_flights_html(query, url):
     # Bound provider waits so a stalled lookup cannot block the watch scheduler.
     client = Client(impersonate="chrome_145", impersonate_os="macos", referer=True,
                     cookie_store=True, timeout=8, connect_timeout=5)
-    response = client.get(url, params=query.params())
+    response = client.get(url, params={**query.params(), "gl": "US"})
     if response.status_code in (500, 502, 503, 504):
         raise IncompleteResponse(f"HTTP {response.status_code}")
     if response.status_code != 200:
@@ -130,7 +130,8 @@ def _parse_payload(html):
             continue
         if isinstance(payload, list) and len(payload) >= 4:
             return payload
-        reason = "incomplete search data"
+        size = len(payload) if isinstance(payload, list) else -1
+        reason = f"incomplete search data ({size} fields, {len(html)} chars, {len(page.css('script[class]'))} scripts)"
     raise IncompleteResponse(reason)
 
 
@@ -141,7 +142,7 @@ def _airport_query(query):
             airport.MergeFromString(integer(1, 1))
     data = integer(1, 28) + integer(2, 2) + info.SerializeToString()
     data += integer(14, 1) + message(16, integer(1, 2**64 - 1))
-    return SimpleNamespace(params=lambda: dict(query.params(), tfs=encoded(data)))
+    return SimpleNamespace(params=lambda: dict(query.params(), tfs=encoded(data), hl="en"))
 
 
 def _lookup(query, args, outbound):
@@ -152,7 +153,7 @@ def _lookup(query, args, outbound):
         criteria = SimpleNamespace(**{**vars(args), "origin": args.destination,
                                       "destination": args.origin, "depart": args.back})
     attempts = ((request, URL), (request, URL + "/search")) if outbound else (
-        (_airport_query(query), URL + "/search"), (query, URL), (query, URL + "/search"))
+        (_airport_query(query), URL), (query, URL + "/search"), (query, URL))
     empty = None
     for index, (search, url) in enumerate(attempts):
         try:
