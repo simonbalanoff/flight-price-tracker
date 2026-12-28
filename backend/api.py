@@ -173,9 +173,20 @@ def watch():
     return {"ok":True}
 
 
+@api.post("/watches/<int:key>/refresh")
+def refresh_watch(key):
+    return watches.refresh(key, g.uid)
+
+
 @api.patch("/watches/<int:key>")
 def update_target(key):
     data = request.get_json()
+    if isinstance(data, dict) and "archived" in data:
+        if type(data["archived"]) is not bool or len(data) != 1:
+            return {"error": "Invalid archive setting."}, 400
+        if not watches.archive(key, g.uid, data["archived"]):
+            return {"error": "Watch not found or departure has passed."}, 404
+        return {"ok": True}
     if not isinstance(data, dict) or "target" not in data:
         return {"error": "Specify a price target."}, 400
     target = data["target"]

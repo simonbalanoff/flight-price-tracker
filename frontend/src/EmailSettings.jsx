@@ -4,9 +4,11 @@ import { useAccount, send } from "./Account";
 import { CalendarClock, TrendingDown, Target } from "lucide-react";
 const Notifications = createContext(null);
 export function NotificationProvider({ children }) {
+ const {user}=useAccount();
   const [settings, setSettings] = useState(null);
   const [error, setError] = useState("");
   useEffect(() => {
+    if(!user)return;
     fetch("/api/alerts")
       .then((r) => {
         if (!r.ok) throw Error();
@@ -14,13 +16,27 @@ export function NotificationProvider({ children }) {
       })
       .then(setSettings)
       .catch(() => setError("Couldn’t load email settings."));
-  }, []);
+  }, [user?.id]);
   return (
     <Notifications.Provider value={{ settings, setSettings, loadError: error }}>
       {children}
     </Notifications.Provider>
   );
 }
+export function useNotificationStatus(watch) {
+  const { settings, loadError } = useContext(Notifications);
+  if (watch.status === "ended") return "Off";
+  if (!settings) return loadError ? "Unknown" : "Loading";
+  if (!settings.available) return "Unavailable";
+  if (!settings.verified) return "Verify email";
+  if (settings.paused) return "Paused";
+  const rule = watch.mail || settings.defaults;
+  if (rule?.hours || rule?.percent != null || (rule?.crossing && watch.target))
+    return "On";
+  if (rule?.crossing) return "Set a target";
+  return "Off";
+}
+
 export default function EmailSettings({ watch, refresh }) {
   const { user } = useAccount();
   const { settings, setSettings, loadError } = useContext(Notifications);
@@ -72,6 +88,7 @@ export default function EmailSettings({ watch, refresh }) {
         <strong>{watch ? "This watch" : "Email notifications"}</strong>
         <small>{user.email}</small>
       </div>
+      <small className="mailScope">{watch?watch.mail?"Custom settings for this watch.":"Using your defaults. Save to customize this watch.":"Applies to watches without custom settings."}</small>
       {watch && settings.paused && <p>All notifications are paused.</p>}
       {!settings.available ? (
         <p>Email delivery is unavailable.</p>
@@ -139,7 +156,7 @@ export default function EmailSettings({ watch, refresh }) {
           <DropRule percent={rule.percent} />
           <label className="mailRow">
             <Target size={17} />
-            {watch?.target ? "At or below $" + watch.target : "Target reached"}
+            {watch?.target ? "At or below $" + watch.target : watch?"Target reached (set a target first)":"Target reached"}
             <input
               role="switch"
               type="checkbox"

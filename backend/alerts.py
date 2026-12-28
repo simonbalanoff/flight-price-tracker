@@ -219,7 +219,7 @@ def flush(db):
     now=int(time.time())
     pending=db.execute("""SELECT q.*,u.email,w.trip FROM mail_queue q
           JOIN watches w ON q.watch=w.id JOIN users u ON w.owner=u.id
-          WHERE u.verified=1 AND u.paused=0 AND q.due<=? ORDER BY q.id LIMIT 20""",(now,)).fetchall()
+          WHERE w.archived=0 AND u.verified=1 AND u.paused=0 AND q.due<=? ORDER BY q.id LIMIT 20""",(now,)).fetchall()
     for msg in pending:
         if not db.execute("SELECT 1 FROM mail_queue WHERE id=?",(msg["id"],)).fetchone():
             continue

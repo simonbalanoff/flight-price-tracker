@@ -1,9 +1,10 @@
-import { Explore, Comparison } from "./Explore";
+import { Explore } from "./Explore";
 import { Advice, Nearby } from "./FareTools";
 import { preferences } from "./insights";
-import Controls, { useList, FlightInfo, Pick, accent } from "./Controls";
+import Controls, { useList, FlightInfo, accent } from "./Controls";
 import { filterLabels } from "./filters";
-import ReturnPicker from "./ReturnPicker";
+import ResultRow, { RouteInsight } from "./ResultRow";
+
 import { useState } from "react";
 import { ResultTabs, RouteHistory, BookingWindow } from "./Trends";
 import { ArrowUpRight, Pencil } from "lucide-react";
@@ -54,13 +55,13 @@ function todayISO() {
 export function Timing({ result: r }) {
   return (
     <>
-      <RouteHistory market={r.market} />
+      <RouteHistory market={r.market} watching={r.watching} />
       <BookingWindow result={r} />
     </>
   );
 }
 
-export function Flight({ item: f, target, trip, list, watch, rows, refresh }) {
+export function Flight({ item: f, target, trip, watch }) {
   const googleUrl = f.itinerary || watch?.url;
   return (
     <div className="line" style={{ "--carrier": accent(f.code) }}>
@@ -91,30 +92,28 @@ export function Flight({ item: f, target, trip, list, watch, rows, refresh }) {
         )}
       </div>
       <div className="right">
-        {trip.back && trip.token ? (
-          <ReturnPicker
-            rows={rows}
-            refresh={refresh}
-            trip={trip}
-            outbound={f}
-            target={target}
-            list={list}
-          />
-        ) : (
-          <strong>
-            {trip.back && !f.returnFlight ? "From " : ""}${f.price}
-          </strong>
+        <strong>
+          {trip.back && !f.returnFlight ? "From " : ""}${f.price}
+        </strong>
+        {target >= f.price && (
+          <small className="goalTag">
+            {trip.back && !f.returnFlight
+              ? "From fare meets target"
+              : "Target met"}
+          </small>
         )}
-        {target >= f.price && <small className="goalTag">{trip.back&&!f.returnFlight?"From fare meets target":"Target met"}</small>}
       </div>
     </div>
   );
 }
 export function Results({ result: r, refresh, rows, editor }) {
-  const [editing,setEditing]=useState(false);
+  const [editing, setEditing] = useState(false);
   const list = useList(r.fares || []);
   const { names: selected, filters, visible: options } = list;
   const cheapest = list.filtered[0];
+  const lowest = options.length
+    ? Math.min(...options.map((f) => f.price))
+    : null;
   const search = { ...r, filters };
   const [budget, setTarget] = useState(r.target);
   const [tab, setTab] = useState(() => {
@@ -163,11 +162,31 @@ export function Results({ result: r, refresh, rows, editor }) {
     <section>
       <div className="resultsHeading">
         <div>
-          <h1 className="routeTitle"><button type="button" className="editRoute" aria-label={"Edit search from "+r.origin+" to "+r.destination} aria-expanded={editing} onClick={()=>setEditing(!editing)}>
-            {r.origin} {r.back ? "↔" : "→"} {r.destination}
-          <Pencil size={16}/></button></h1>
+          <h1 className="routeTitle">
+            <button
+              type="button"
+              className="editRoute"
+              aria-label={
+                "Edit search from " + r.origin + " to " + r.destination
+              }
+              aria-expanded={editing}
+              onClick={() => setEditing(!editing)}
+            >
+              {r.origin} {r.back ? "↔" : "→"} {r.destination}
+              <Pencil size={16} />
+            </button>
+          </h1>
           <div className="caption">
-            {r.dateLabel} · {stopSummary(r)}
+            <button
+              type="button"
+              className="editDates"
+              aria-label={"Edit dates, " + r.dateLabel}
+              aria-expanded={editing}
+              onClick={() => setEditing(!editing)}
+            >
+              {r.dateLabel}
+            </button>{" "}
+            · {stopSummary(r)}
             {preferences(r) && " · " + preferences(r)}
             {target > 0 && " · Target $" + target}
           </div>
@@ -180,8 +199,15 @@ export function Results({ result: r, refresh, rows, editor }) {
           onSelect={select}
         />
       </div>
-      {editing && <div className="editTrip"><button type="button" onClick={()=>setEditing(false)}>Cancel edits</button>{editor}</div>}
-      {!rows && <small>Watchlist unavailable. Refresh to try again.</small>}
+      {editing && (
+        <div className="editTrip">
+          <button type="button" onClick={() => setEditing(false)}>
+            Cancel edits
+          </button>
+          {editor(target)}
+        </div>
+      )}
+      {rows===null && <div role="alert" className="inlineError">Watchlist unavailable. <button onClick={refresh}>Try again</button></div>}
       <ResultTabs active={tab} onChange={changeTab} count={options.length} />
       <div
         role="tabpanel"
@@ -189,29 +215,28 @@ export function Results({ result: r, refresh, rows, editor }) {
         aria-labelledby="flights-tab"
         hidden={tab !== "flights"}
       >
-        <Controls list={list} target={target} />
-        <Comparison list={list} />
+        <RouteInsight
+          market={r.market}
+          price={lowest}
+          onClick={() => changeTab("trends")}
+        />
+        <Controls list={list} target={target} starting={!!r.back} />
         {!options.length ? (
           <div className="card emptyState">
             <b>No matching flights</b>
             <small>
-              Try widening the time or price range, or clear the filters.
-            </small>
+              Try a wider time or price range.
+            </small><button className="clearMatches" onClick={list.clear}>Show all flights</button>
           </div>
         ) : (
           <div className="card flightList">
             {options.map((f) => (
-              <div className={"option"+(target>=f.price?" meetsGoal":"")} key={f.id}>
-                <Pick flight={f} list={list} />
-                <Flight
-                  rows={rows}
-                  refresh={refresh}
-                  item={f}
-                  target={target}
-                  trip={r}
-                  list={list}
-                />
-              </div>
+              <ResultRow
+                key={f.id}
+                trip={r}
+                flight={f}
+                {...{ rows, refresh, target, list, lowest }}
+              />
             ))}
           </div>
         )}
@@ -248,7 +273,7 @@ export function Results({ result: r, refresh, rows, editor }) {
               <div>
                 <b>
                   {cheapest
-                    ? "$" + cheapest.price + " lowest now"
+                    ? (r.back?"From ":"")+"$" + cheapest.price + " for your filters"
                     : "No matching fares"}
                 </b>
                 <small>
@@ -275,10 +300,9 @@ export function Results({ result: r, refresh, rows, editor }) {
                 </div>
               )}
             </div>
-            {cheapest && !saved && !target && (
+            {cheapest && !saved && !target && r.market && (
               <div className="advice">
-                Choose <b>Watch search</b> to build a price history for these
-                filters. Route trends cover all airlines.
+                <b>Watch search</b> tracks your filters. The chart below covers the whole route.
               </div>
             )}
             {cheapest && (saved || target > 0) && (
@@ -289,7 +313,7 @@ export function Results({ result: r, refresh, rows, editor }) {
                 depart={r.depart}
               />
             )}
-            <Timing result={r} />
+            <Timing result={{...r,watching:!!saved}} />
           </>
         )}
       </div>

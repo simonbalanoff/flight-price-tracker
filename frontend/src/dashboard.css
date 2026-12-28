@@ -22,7 +22,6 @@
 }
 .dashHeader,
 .dashTools,
-.watchHistory,
 .targetForm,
 .targetForm label,
 .dashTools label,
@@ -82,15 +81,15 @@
   border: 1px solid var(--edge);
   color: var(--soft);
   font-size: 12px;
-  padding: 12px;
+  padding: 10px 9px;
   justify-content: flex-start;
   flex-wrap: wrap;
   gap: 6px;
   border-radius: 13px;
 }
 .dashTabs button b {
-  width: 100%;
-  font-size: 24px;
+  margin-left: auto;
+  font-size: 15px;
   line-height: 1.2;
   text-align: left;
   color: var(--ink);
@@ -104,7 +103,7 @@
   color: inherit;
 }
 .dashTools {
-  margin: 18px 0 12px;
+  margin: 12px 0;
 }
 .dashTools label {
   flex: 1;
@@ -134,8 +133,8 @@
   grid-template-columns:
     minmax(0, 1.65fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.85fr)
     18px;
-  gap: 18px;
-  padding: 18px;
+  gap: 14px;
+  padding: 14px 16px;
   text-align: left;
   color: var(--ink);
   font-size: 13px;
@@ -203,7 +202,6 @@
   padding: 10px 18px 15px;
   border-top: 1px solid var(--edge);
 }
-.watchHistory,
 .targetForm {
   font-size: 13px;
   flex-wrap: wrap;
@@ -224,7 +222,7 @@
 .dashboard .emptyState h2 {
   margin: 0;
 }
-@media (max-width: 740px) {
+@media (max-width: 800px) {
   .dashTabs {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 5px;
@@ -243,7 +241,7 @@
     display: none;
   }
   .watchSummary {
-    grid-template-columns: minmax(0, 1fr) auto 16px;
+    grid-template-columns: minmax(0, 1fr) minmax(78px, 33%) 16px;
     padding: 13px;
     gap: 7px 11px;
   }
@@ -297,19 +295,7 @@
     font-size: 12px;
   }
 }
-.mobileHistory {
-  display: none;
-}
-@media (max-width: 740px) {
-  .mobileHistory {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    margin: 8px 0;
-  }
-  .mobileHistory .chart {
-    width: 45%;
-  }
+@media (max-width: 800px) {
   .dashTabs {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
@@ -433,5 +419,248 @@
   }
   .emailPrefs select {
     width: 125px;
+  }
+}
+.dashboard {
+  --loss: #ae343a;
+}
+[data-theme="dark"] .dashboard {
+  --loss: #ff989f;
+}
+.watchSummary .quote .negative,
+.watch .deleteWatch {
+  color: var(--loss);
+}
+.watchRoute,
+.watchTarget,
+.watchCarrier {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.watchCarrier,
+.watchActions,
+.watchActions > div,
+.graphTitle,
+.graphReadout,
+.dashboardMessage {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.watchCarrier {
+  margin-top: 5px;
+  color: var(--soft);
+  font-size: 12px;
+}
+.watchCarrier .airlineLogo {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+.watchCarrier .carrierCode {
+  color: white;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+.watchSummary .watchInsight {
+  color: var(--action);
+  font-weight: 550;
+}
+.watchActions,
+.dashboardMessage,
+.graphTitle {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.watchActions {
+  padding: 4px 10px 4px 16px;
+  border-top: 1px solid var(--edge);
+  gap: 2px;
+}
+.watchActions small,
+.watchNotice,
+.watchGraph small,
+.watchNotes {
+  color: var(--soft);
+  font-size: 12px;
+  margin: 0;
+}
+.watchActions small {
+  font-variant-numeric: tabular-nums;
+}
+.watchActions > div {
+  gap: 2px;
+  flex-wrap: wrap;
+}
+.watchActions button,
+.watchActions a {
+  font-size: 12px;
+  color: var(--soft);
+  font-weight: 550;
+  gap: 5px;
+  margin: 0;
+  padding: 7px;
+  min-height: 34px;
+  border-radius: 8px;
+  text-decoration: none;
+}
+.watchActions a {
+  color: var(--action);
+}
+.watchActions :is(a, button):hover,
+.dashboard .watchActions button[aria-expanded="true"] {
+  color: var(--action);
+  background: var(--tint);
+}
+.dashboardMessage {
+  padding: 5px 10px 5px 14px;
+  background: var(--tint);
+  font-size: 13px;
+  margin-bottom: 8px;
+  border-radius: 10px;
+}
+.dashboard .targetForm,
+.watchMail,
+.watchNotice,
+.watchGraph {
+  padding: 12px 16px;
+  border-top: 1px solid var(--edge);
+}
+.watch .targetForm button[type="button"] {
+  background: transparent;
+  border: 0;
+  color: var(--action);
+}
+.watch .deleteWatch {
+  margin: 12px 0 0 auto;
+  font-size: 12px;
+}
+.watchGraph {
+  padding: 14px 0 6px;
+  margin-top: 10px;
+  font-size: 14px;
+}
+.graphReadout {
+  color: var(--soft);
+  font-size: 12px;
+  gap: 10px;
+  margin-top: 8px;
+}
+.graphReadout strong {
+  color: var(--ink);
+  font-size: 19px;
+}
+.watchPlot {
+  position: relative;
+  height: 112px;
+  margin: 4px 6px 10px;
+  color: var(--action);
+  background: linear-gradient(
+    to bottom,
+    transparent 49%,
+    var(--edge) 50%,
+    transparent 51%
+  );
+}
+.watchPlot svg,
+.watchPlot input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+.watchPlot i {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 3px var(--surface);
+}
+.watchPlot input {
+  opacity: 0;
+  cursor: crosshair;
+}
+.watchPlot:focus-within {
+  outline: 2px solid var(--action);
+  outline-offset: 4px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .checkingFare {
+    animation: spinFare 1s linear infinite;
+  }
+  @keyframes spinFare {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}
+@media (max-width: 800px) {
+  .dashboard .dashTabs {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .dashboard .dashTabs button {
+    grid-column: span 2;
+    gap: 4px;
+    padding: 8px;
+    font-size: 11px;
+  }
+  .dashboard .dashTabs button:nth-child(n + 4) {
+    grid-column: span 3;
+  }
+  .dashboard .dashTabs svg {
+    display: none;
+  }
+  .watchActions {
+    padding: 7px 10px;
+  }
+  .watchActions > div {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .watchActions :is(a, button) {
+    padding: 5px;
+    min-height: 38px;
+  }
+  .watchActions small {
+    padding-left: 4px;
+  }
+  .watchTarget {
+    flex-wrap: wrap;
+  }
+  .watchSummary .watchInsight {
+    margin: 0;
+  }
+  .dashHeader > div small {
+    display: none;
+  }
+  .dashboard .dashHeader button {
+    padding: 8px;
+    gap: 5px;
+  }
+  .dashboard .dashHeader h1 {
+    font-size: 25px;
+  }
+  .watchSummary .quote strong {
+    font-size: 20px;
+  }
+}
+@media (max-width: 380px) {
+  .watchActions :is(a, button) {
+    padding: 4px;
+    gap: 3px;
+  }
+  .watchActions a svg {
+    display: none;
+  }
+  .watchSummary .codes {
+    font-size: 16px;
+  }
+  .watchSummary .quote small,
+  .watchSummary .watchRoute small {
+    font-size: 11px;
   }
 }

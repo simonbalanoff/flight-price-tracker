@@ -1,6 +1,6 @@
 import { useAccount } from "./Account";
 import { confirmStop } from "./watchView";
-import { Comparison } from "./Explore";
+
 import { createPortal } from "react-dom";
 import Controls, { useList, FlightInfo, Pick, accent } from "./Controls";
 import { useState, useRef } from "react";
@@ -170,6 +170,7 @@ function Returns({ fares, target, parent, rows, refresh, trip, outbound }) {
     sort: parent.sort,
     desc: parent.desc,
   });
+  const lowest = Math.min(...list.visible.map((f) => f.price));
   return (
     <>
       <small>
@@ -178,7 +179,7 @@ function Returns({ fares, target, parent, rows, refresh, trip, outbound }) {
       </small>
       {error && <p role="alert">{error}</p>}
       <Controls list={list} target={target} compact />
-      <Comparison list={list} />
+
       {list.visible.length === 0 ? (
         <p>No matching returns. Clear filters to see all options.</p>
       ) : (
@@ -186,6 +187,7 @@ function Returns({ fares, target, parent, rows, refresh, trip, outbound }) {
           {list.visible.map((f) => {
             const saved = rows?.find(
               (w) =>
+                w.status !== "ended" &&
                 w.item.id === outbound.id + "~" + f.id &&
                 preferences(w.trip) === preferences(trip) &&
                 (w.trip.min_stops ?? 0) === trip.minStops &&
@@ -203,10 +205,17 @@ function Returns({ fares, target, parent, rows, refresh, trip, outbound }) {
                 <Pick flight={f} list={list} />
                 <a href={f.itinerary} target="_blank" rel="noreferrer">
                   <FlightInfo flight={f} />
-                  <div className="right">
+                  <div
+                    className={
+                      "right" + (target >= f.price ? " meetsGoal" : "")
+                    }
+                  >
                     <strong>${f.price}</strong>
+                    {f.price > lowest && (
+                      <small>${f.price - lowest} more</small>
+                    )}
                     <small>
-                      {target >= f.price ? "Target met" : "Round trip"}
+                      Round-trip total{target >= f.price ? " · Target met" : ""}
                     </small>
                   </div>
                   <ArrowUpRight size={16} />

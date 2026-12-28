@@ -75,7 +75,7 @@ def preferences_schema(db):
             db.execute("PRAGMA user_version=3")
 
 
-def migrate(db):
+def account_link_schema(db):
     preferences_schema(db)
     with lock, db:
         if db.execute("PRAGMA user_version").fetchone()[0] >= 4:
@@ -86,3 +86,14 @@ def migrate(db):
                        purpose TEXT NOT NULL, created INTEGER, expires INTEGER)""")
             db.execute("DELETE FROM invitations WHERE owner=0")
             db.execute("PRAGMA user_version=4")
+
+
+def migrate(db):
+    account_link_schema(db)
+    with lock, db:
+        if db.execute("PRAGMA user_version").fetchone()[0] >= 5:
+            return
+        db.execute("BEGIN IMMEDIATE")
+        if db.execute("PRAGMA user_version").fetchone()[0] < 5:
+            db.execute("ALTER TABLE watches ADD COLUMN archived INTEGER NOT NULL DEFAULT 0")
+            db.execute("PRAGMA user_version=5")

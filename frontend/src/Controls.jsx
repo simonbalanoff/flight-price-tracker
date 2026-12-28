@@ -1,3 +1,4 @@
+import Comparison from "./Comparison";
 import { useState } from "react";
 import {
   ArrowDownWideNarrow,
@@ -89,6 +90,28 @@ export function useList(fares, initial = null) {
   };
 }
 
+export function CarrierMark({ code }) {
+  const [failed, setFailed] = useState(false);
+  if (!code) return null;
+  if (failed || !/^[A-Z0-9]{2}$/.test(code))
+    return (
+      <span className="carrierCode" style={{ backgroundColor: accent(code) }}>
+        {code}
+      </span>
+    );
+  return (
+    <img
+      className="airlineLogo"
+      alt=""
+      width="32"
+      height="32"
+      loading="lazy"
+      src={"/assets/airlines/" + code + ".png"}
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
 export function FlightInfo({ flight: f }) {
   return (
     <div className="flightInfo">
@@ -105,7 +128,8 @@ export function FlightInfo({ flight: f }) {
         {f.duration != null && <span>{duration(f.duration)}</span>}
       </div>
       <small>
-        {f.code && <span className="carrierCode" style={{backgroundColor:accent(f.code)}}>{f.code}</span>} <b className="carrier">{f.airline}</b> · {f.numbers.join(" / ")} ·{" "}
+        <CarrierMark key={f.code} code={f.code} />{" "}
+        <b className="carrier">{f.airline}</b> · {f.numbers.join(" / ")} ·{" "}
         {f.via.length
           ? "Via " +
             f.via
@@ -205,8 +229,13 @@ function Length({ label, value, onChange }) {
   );
 }
 
-export default function Controls({ list, target, compact = false }) {
-  const [expanded,expand]=useState(false);
+export default function Controls({
+  list,
+  target,
+  compact = false,
+  starting = false,
+}) {
+  const [expanded, expand] = useState(false);
   const [panel, setPanel] = useState("");
   const {
     fares,
@@ -240,7 +269,32 @@ export default function Controls({ list, target, compact = false }) {
   });
   const invalid = c.minPrice > c.maxPrice || c.minDuration > c.maxDuration;
   const active = names.length || Object.keys(c).length || only;
-  const best = visible.length ? Math.min(...visible.map((f) => f.price)) : null;
+  function preview(key) {
+    const cmp = compare(key, false);
+    const first = visible.reduce(
+      (best, f) => (!best || cmp(f, best) < 0 ? f : best),
+      null,
+    );
+    if (!first || (key !== "price" && first.duration == null)) return null;
+    return (
+      <small>
+        <span>
+          {starting ? "From " : ""}${first.price}
+        </span>{" "}
+        <span>{duration(first.duration)}</span>
+      </small>
+    );
+  }
+  const chips = [
+    ...names.map((n) => ({
+      label: n,
+      remove: () => change({ names: toggle(names, n) }),
+    })),
+    ...Object.entries(c).map(([key, value]) => ({
+      label: filterLabels({ [key]: value })[0],
+      remove: () => update({ [key]: undefined }),
+    })),
+  ];
   return (
     <div
       className={"tools" + (compact ? " compact" : "")}
@@ -251,32 +305,71 @@ export default function Controls({ list, target, compact = false }) {
         }
       }}
     >
-{!compact&&<><div className="quickSort">
-{[["price","Cheapest"],["duration","Fastest"],["best","Best"]].map(([key,label])=><button type="button" key={key} aria-pressed={sort===key&&!desc} onClick={()=>change({sort:key,desc:false})}>{label}</button>)}
-<button type="button" className="moreFilters" aria-expanded={expanded} onClick={()=>{expand(!expanded);setPanel("")}}>Filters{active?" •":""}<ChevronDown size={13}/></button>
-</div>
-{sort==="best"&&<small className="rankNote">Best ranks fares by price plus $20 per travel hour and $25 per stop. Prices shown are unchanged.</small>}</>}
-      <div className={"toolBar"+(!compact&&!expanded?" collapsibleTools":"")}>
+      {!compact && (
+        <>
+          <div className="quickSort">
+            {[
+              ["price", "Cheapest"],
+              ["duration", "Fastest"],
+              ["best", "Best"],
+            ].map(([key, label]) => (
+              <button
+                type="button"
+                key={key}
+                aria-pressed={sort === key && !desc}
+                onClick={() => change({ sort: key, desc: false })}
+              >
+                {label}
+                {preview(key)}
+              </button>
+            ))}
+            <button
+              type="button"
+              className="moreFilters"
+              aria-expanded={expanded}
+              onClick={() => {
+                expand(!expanded);
+                setPanel("");
+              }}
+            >
+              Filters
+              {active
+                ? " (" +
+                  (names.length + Object.keys(c).length + Number(only)) +
+                  ")"
+                : ""}
+              <ChevronDown size={13} />
+            </button>
+          </div>
+          {sort === "best" && (
+            <small className="rankNote">
+              Best ranks fares by price plus $20 per travel hour and $25 per
+              stop. Prices shown are unchanged.
+            </small>
+          )}
+        </>
+      )}
+      <div
+        className={
+          "toolBar" + (!compact && !expanded ? " collapsibleTools" : "")
+        }
+      >
         <div className="toolButtons">
           {["Airlines", ...Object.keys(groups)].map((name) => {
-            const labels =
+            const enabled =
               name === "Airlines"
-                ? names
-                : filterLabels(
-                    Object.fromEntries(groups[name].map((k) => [k, c[k]])),
-                  );
+                ? names.length > 0
+                : groups[name].some((key) => c[key] != null);
             return (
               <button
                 type="button"
-                className={labels.length ? "filtered" : ""}
+                className={enabled ? "filtered" : ""}
                 key={name}
                 aria-label={name}
                 aria-expanded={panel === name}
                 onClick={() => setPanel(panel === name ? "" : name)}
               >
-                {labels.length === 1 && labels[0].length < 17
-                  ? labels[0]
-                  : name + (labels.length ? " (" + labels.length + ")" : "")}
+                {name}
                 <ChevronDown size={13} />
               </button>
             );
@@ -479,6 +572,21 @@ export default function Controls({ list, target, compact = false }) {
           )}
         </div>
       )}
+      {chips.length > 0 && (
+        <div className="filterChips">
+          {chips.map(({ label, remove }, i) => (
+            <button
+              type="button"
+              key={i}
+              onClick={remove}
+              aria-label={"Remove " + label}
+            >
+              {label}
+              <X size={13} />
+            </button>
+          ))}
+        </div>
+      )}
       <div className="matchLine">
         <small role="status">
           {invalid
@@ -487,7 +595,11 @@ export default function Controls({ list, target, compact = false }) {
               " of " +
               fares.length +
               " flights" +
-              (best !== null && !picked.length ? " · From $" + best : "")}
+              (starting
+                ? " · Starting round-trip fares"
+                : compact
+                  ? " · Round-trip totals"
+                  : "")}
         </small>
         {picked.length > 0 && (
           <button
@@ -499,6 +611,7 @@ export default function Controls({ list, target, compact = false }) {
             {only ? "Show all matches" : "Shortlist (" + picked.length + ")"}
           </button>
         )}
+        <Comparison list={list} starting={starting} compact={compact} />
         {!!active && (
           <button type="button" onClick={list.clear}>
             Clear filters

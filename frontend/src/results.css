@@ -1,0 +1,433 @@
+#flights-panel,
+.compareDialog,
+.returnDialog,
+.fareLoading {
+  --result-bg: #f5f7fb;
+  --result-line: #d7e1ef;
+  --result-muted: #526781;
+  --result-action: #145cbc;
+  --result-tint: #e5efff;
+  --result-win: #057451;
+  --result-good: #e1f7ed;
+}
+[data-theme="dark"]
+  :is(#flights-panel, .compareDialog, .returnDialog, .fareLoading) {
+  --result-bg: #101827;
+  --result-line: #364860;
+  --result-muted: #b3c4dc;
+  --result-action: #a0caff;
+  --result-tint: #223e61;
+  --result-win: #7be8bf;
+  --result-good: #143f37;
+}
+#flights-panel .tools {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: var(--result-bg);
+  margin: 0;
+  padding: 10px 0 8px;
+  max-height: 62dvh;
+  overflow: auto;
+}
+.routeInsight {
+  margin: 8px 0 0;
+  color: var(--result-action);
+  text-align: left;
+  font-size: 13px;
+}
+.routeInsight svg {
+  flex: none;
+}
+.tools .quickSort {
+  gap: 8px;
+}
+.tools .quickSort button:not(.moreFilters) {
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  border: 1px solid var(--result-line);
+  padding: 8px 12px;
+  min-width: 0;
+  background: var(--paper);
+}
+.tools .quickSort button:is([aria-pressed="true"], :hover) {
+  background: var(--wash);
+  border-color: var(--blue);
+  color: var(--blue);
+}
+.tools .quickSort small {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 450;
+  margin: 0;
+}
+.tools .quickSort small span {
+  white-space: nowrap;
+}
+.tools .quickSort small span:first-child {
+  font-weight: 650;
+}
+.tools .filterChips {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 6px 0 2px;
+}
+.filterChips button {
+  background: var(--result-tint);
+  color: var(--result-action);
+  flex: none;
+  padding: 5px 8px;
+  font-size: 12px;
+  gap: 5px;
+}
+.tools .matchLine {
+  gap: 4px 10px;
+}
+.tools .matchLine .compareHint {
+  margin: 0;
+  color: var(--result-muted);
+  font-size: 12px;
+}
+.tools .matchLine button {
+  color: var(--result-action);
+}
+.tools .matchLine .compareAction {
+  background: var(--result-tint);
+  padding: 5px 9px;
+}
+.flightList .option.fareRow {
+  display: grid;
+  grid-template-columns: 36px minmax(125px, 1fr) minmax(225px, 1.55fr) minmax(
+      125px,
+      0.8fr
+    );
+  grid-template-areas: "pick airline path price" "pick airline path link";
+  gap: 3px 16px;
+  align-items: center;
+  padding: 12px 20px 12px 8px;
+  font-variant-numeric: tabular-nums;
+}
+.fareRow .pick {
+  grid-area: pick;
+}
+.fareRow .airlineIdentity {
+  grid-area: airline;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.airlineLogo {
+  flex: none;
+  object-fit: contain;
+  border-radius: 8px;
+  background: white;
+  padding: 2px;
+}
+.airlineIdentity .carrierCode {
+  padding: 5px;
+  color: white;
+  border-radius: 6px;
+}
+.flightInfo .airlineLogo {
+  width: 22px;
+  height: 22px;
+  vertical-align: middle;
+}
+.fareRow small,
+.fareJourney span {
+  display: block;
+  color: var(--result-muted);
+  font-size: 12px;
+  margin: 0;
+}
+.fareJourney {
+  grid-area: path;
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+}
+.fareJourney b {
+  font-size: 20px;
+  letter-spacing: -0.5px;
+  white-space: nowrap;
+}
+.fareJourney sup {
+  font-size: 10px;
+  letter-spacing: normal;
+}
+.fareJourney > div:last-child {
+  text-align: right;
+}
+.fareJourney .path {
+  text-align: center;
+}
+.trackLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  height: 2px;
+  margin: 7px 3px;
+  background: var(--result-line);
+  position: relative;
+}
+.trackLine:before,
+.trackLine:after,
+.trackLine i {
+  content: "";
+  height: 6px;
+  width: 6px;
+  border-radius: 50%;
+  background: var(--carrier);
+}
+.trackLine:before,
+.trackLine:after {
+  position: absolute;
+  background: var(--result-muted);
+}
+.trackLine:before {
+  left: -2px;
+}
+.trackLine:after {
+  right: -2px;
+}
+.fareAmount {
+  grid-area: price;
+  text-align: right;
+  display: grid;
+  justify-items: end;
+}
+.fareAmount strong {
+  font-size: 22px;
+  letter-spacing: -0.6px;
+  white-space: nowrap;
+}
+.fareRow.meetsGoal strong,
+.fareRow.meetsGoal .goalTag {
+  color: var(--result-win);
+}
+.fareRow.meetsGoal .goalTag {
+  background: var(--result-good);
+  max-width: none;
+  margin-top: 3px;
+}
+.fareLink {
+  margin: 0;
+  grid-area: link;
+  justify-self: end;
+  font-size: 12px;
+  font-weight: 550;
+  gap: 3px;
+  text-decoration: none;
+}
+.fareLink,
+.fareAmount .chooseReturn span {
+  color: var(--result-action);
+}
+.fareLink:hover {
+  text-decoration: underline;
+}
+.compareDialog {
+  width: min(850px, 96vw);
+}
+.compareDialog .scrollTable {
+  max-height: 62dvh;
+}
+.compareDialog th small,
+.returnList .right small {
+  display: block;
+}
+.compareDialog .wins {
+  color: var(--result-win);
+  background: var(--result-good);
+  font-weight: 650;
+}
+.wins svg {
+  vertical-align: middle;
+}
+.fareLoading p {
+  color: var(--result-muted);
+}
+.placeholderSort,
+.ghostFlight {
+  display: grid;
+  align-items: center;
+  gap: 20px;
+  grid-template-columns: 32px 1fr 2fr 1fr;
+  padding: 24px 18px;
+}
+.placeholderSort {
+  grid-template-columns: repeat(3, 1fr);
+  padding: 10px 0;
+}
+.ghostFlight + .ghostFlight {
+  border-top: 1px solid var(--result-line);
+}
+.fareLoading i {
+  height: 32px;
+  border-radius: 8px;
+  background: var(--result-line);
+}
+.ghostFlight i:nth-child(3) {
+  height: 12px;
+}
+.ghostFlight i:last-child {
+  width: 70%;
+  justify-self: end;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fareLoading i {
+    animation: farePulse 1s ease-in-out alternate infinite;
+  }
+  @keyframes farePulse {
+    to {
+      opacity: 0.35;
+    }
+  }
+}
+@media (max-width: 800px) {
+  .flightList .option.fareRow {
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+    grid-template-areas: "pick airline price" "path path path" "link link link";
+    gap: 8px 5px;
+    padding: 10px 14px 10px 9px;
+  }
+  .fareRow .airlineIdentity {
+    gap: 6px;
+    font-size: 13px;
+  }
+  .airlineIdentity img {
+    width: 25px;
+    height: 25px;
+  }
+  .fareAmount strong {
+    font-size: 18px;
+  }
+  .fareAmount {
+    max-width: 128px;
+  }
+  .fareRow.meetsGoal .goalTag {
+    font-size: 10px;
+  }
+  .fareJourney {
+    padding-left: 6px;
+  }
+  .fareJourney b {
+    font-size: 18px;
+  }
+  .fareLink {
+    padding: 4px 0;
+  }
+  .tools .quickSort {
+    gap: 4px;
+  }
+  .tools .quickSort button:not(.moreFilters) {
+    padding: 6px;
+    align-items: center;
+  }
+  .tools .quickSort small {
+    flex-direction: column;
+    align-items: center;
+    font-size: 11px;
+  }
+  .tools .quickSort .moreFilters {
+    padding: 0 6px;
+    align-self: stretch;
+  }
+  .tools .matchLine small,
+  .tools .matchLine button {
+    font-size: 12px;
+  }
+  .ghostFlight {
+    gap: 10px;
+    padding: 36px 10px;
+  }
+}
+@media (max-width: 380px) {
+  .flightList .option.fareRow {
+    padding: 9px 9px 9px 4px;
+  }
+  .tools .quickSort .moreFilters svg {
+    display: none;
+  }
+  .tools .quickSort button:not(.moreFilters) {
+    padding-inline: 2px;
+  }
+  .fareRow .airlineIdentity img {
+    width: 21px;
+    height: 21px;
+  }
+  .fareAmount strong {
+    font-size: 16px;
+  }
+}
+.returnDialog .tripRecap span {
+  color: var(--result-muted);
+}
+.returnList .right.meetsGoal :is(strong, small:last-child) {
+  color: var(--result-win);
+}
+.compareDialog td a {
+  margin: 0;
+}
+.compareDialog :is(th, td) {
+  padding: 10px;
+}
+@media (max-width: 600px) {
+  .returnDialog .returnOption > a {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+    padding: 12px 6px;
+  }
+  .returnDialog .returnOption > a > svg {
+    display: none;
+  }
+  .returnDialog .flightTimes {
+    gap: 6px;
+  }
+  .returnDialog .returnOption .right {
+    display: flex;
+    align-items: baseline;
+    gap: 2px 7px;
+    flex-wrap: wrap;
+    text-align: left;
+  }
+  .returnDialog .returnOption .right small {
+    margin: 0;
+  }
+  .returnDialog .returnOption .right strong {
+    font-size: 16px;
+  }
+  .returnDialog .returnOption .flightInfo small {
+    line-height: 1.5;
+  }
+  .compareDialog :is(th, td) {
+    padding: 8px 6px;
+    font-size: 12px;
+  }
+  .compareDialog td a {
+    font-size: 12px;
+    gap: 2px;
+  }
+  .compareDialog {
+    padding: 12px;
+  }
+  .fareRow .airlineIdentity > div {
+    min-width: 0;
+  }
+  .fareRow .airlineIdentity small {
+    line-height: 1.35;
+  }
+  .fareRow.meetsGoal .goalTag {
+    max-width: 104px;
+    text-align: center;
+  }
+}

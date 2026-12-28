@@ -1,0 +1,398 @@
+.searchForm,
+.tools,
+.editTrip,
+.editRoute {
+  --border: #d6dfeb;
+  --muted: #536880;
+  --blue: #175dbd;
+  --wash: #ecf4ff;
+  --paper: white;
+}
+[data-theme="dark"] :is(.searchForm, .tools, .editTrip, .editRoute) {
+  --border: #40516a;
+  --muted: #b7c8df;
+  --blue: #9cc6ff;
+  --wash: #223e61;
+  --paper: #192538;
+}
+.searchForm .controls {
+  align-content: center;
+  gap: 16px;
+}
+.searchForm .route .field {
+  font-size: 14px;
+}
+.searchForm .airport:first-child input {
+  padding-right: 8px;
+}
+.searchForm .airport:nth-child(2) .field {
+  padding-left: 16px;
+}
+.searchForm .options {
+  max-height: 245px;
+  overflow: auto;
+}
+.searchForm .options small {
+  display: block;
+}
+.tripOptions,
+.stopFields,
+.fareChecks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.tripOptions {
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+}
+.searchChoice,
+.dateToggle,
+.priceGoal .field {
+  min-width: 0;
+  gap: 7px;
+  padding: 0 11px;
+  height: 44px;
+  border: 1px solid var(--border);
+  font-size: 13px;
+  justify-content: flex-start;
+}
+.searchChoice svg,
+.dateToggle svg {
+  flex: none;
+  color: var(--muted);
+}
+.searchChoice span {
+  line-height: 1.18;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.searchChoice svg:last-child,
+.dateToggle svg:last-child {
+  margin-left: auto;
+}
+.searchChoice[aria-expanded="true"] svg:last-child,
+.dateToggle[aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
+}
+.searchChoice:hover,
+.searchChoice[aria-expanded="true"],
+.dateToggle[aria-expanded="true"] {
+  color: var(--blue);
+  background: var(--wash);
+}
+.choiceBody {
+  order: 1;
+  grid-column: 1/-1;
+  padding: 12px;
+  background: var(--wash);
+  border-radius: 10px;
+  min-width: 0;
+}
+.choiceBody label,
+.choiceBody input,
+.choiceBody button {
+  font-size: 13px;
+}
+.choiceBody small {
+  font-size: 12px;
+  color: var(--muted);
+  display: block;
+  margin-top: 10px;
+}
+.choiceBody select,
+.airlineQuery input {
+  width: 100%;
+  min-width: 0;
+  background: var(--paper);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px;
+  font: inherit;
+  color: inherit;
+}
+.stopFields select {
+  margin-top: 5px;
+}
+.fareChecks label,
+.carrierChoices label,
+.airlineQuery,
+.priceGoal,
+.dateStatus {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.fareChecks input,
+.carrierChoices input {
+  margin: 0;
+  accent-color: #1766dc;
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.airlineQuery button,
+.editTrip > button {
+  color: var(--blue);
+}
+.carrierChoices {
+  max-height: 168px;
+  overflow-y: auto;
+  margin-top: 6px;
+}
+.carrierChoices label {
+  min-height: 34px;
+  cursor: pointer;
+  padding-right: 8px;
+}
+.carrierChoices b {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+.priceGoal {
+  justify-content: space-between;
+}
+.priceGoal small {
+  display: block;
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--muted);
+}
+.priceGoal .field {
+  width: 112px;
+  flex-shrink: 0;
+  margin: 0;
+}
+.searchForm .calendar {
+  border-color: var(--border);
+}
+.dateToggle {
+  display: none;
+}
+.dateStatus {
+  color: var(--blue);
+  font-weight: 600;
+  font-size: 13px;
+  border-bottom: 1px solid var(--border);
+  padding: 0 0 12px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+  max-width: 305px;
+}
+.dateStatus span {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+.searchForm .rdp-root {
+  --rdp-range_middle-background-color: var(--wash);
+  --rdp-range_middle-color: var(--blue);
+  --rdp-range_start-date-background-color: #1766dc;
+  --rdp-range_end-date-background-color: #1766dc;
+}
+.searchForm .rdp-dropdown_root {
+  color: var(--blue);
+}
+.searchForm .rdp-month_caption {
+  font-size: 16px;
+}
+.searchForm .rdp-selected:not(.rdp-range_middle) .rdp-day_button {
+  color: white;
+  background: #1766dc;
+  border-color: #1766dc;
+}
+.searchForm .rdp-range_middle .rdp-day_button {
+  color: var(--blue);
+  background: transparent;
+  border: 0;
+}
+.searchForm .rdp-day_button:hover:not(:disabled) {
+  outline: 1px solid var(--blue);
+}
+.searchError {
+  grid-column: 1/-1;
+  color: #bb3528;
+  font-size: 14px;
+}
+[data-theme="dark"] .searchError {
+  color: #ffaea2;
+}
+.editRoute {
+  padding: 0;
+  font: inherit;
+  letter-spacing: inherit;
+}
+.editRoute svg {
+  color: var(--blue);
+}
+.editRoute:hover {
+  color: var(--blue);
+}
+.editTrip {
+  margin-bottom: 20px;
+}
+.editTrip > button {
+  margin-left: auto;
+  font-size: 13px;
+}
+.quickSort {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 10px;
+  align-items: center;
+}
+.quickSort button {
+  font-size: 13px;
+  color: var(--muted);
+  min-height: 37px;
+  padding: 0 15px;
+}
+.quickSort button:hover,
+.quickSort [aria-pressed="true"] {
+  color: var(--blue);
+  background: var(--wash);
+}
+.quickSort .moreFilters {
+  display: none;
+}
+.rankNote {
+  display: block;
+  margin: 0 0 10px;
+  color: var(--muted);
+}
+.flightInfo .carrierCode {
+  display: inline-block;
+  color: white;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 5px;
+  border-radius: 5px;
+  vertical-align: 1px;
+}
+.flightList .right strong {
+  font-size: 21px;
+  letter-spacing: -0.6px;
+  font-variant-numeric: tabular-nums;
+}
+.flightList .meetsGoal .right strong,
+.flightList .meetsGoal .right .goalTag {
+  color: #087456;
+}
+.flightList .meetsGoal .goalTag {
+  background: #e0f7ed;
+  padding: 3px 7px;
+  border-radius: 6px;
+  font-weight: 600;
+  font-size: 11px;
+  max-width: 116px;
+  white-space: normal;
+}
+[data-theme="dark"] .flightList .meetsGoal .right :is(strong, .goalTag) {
+  color: #73e8bd;
+}
+[data-theme="dark"] .flightList .meetsGoal .goalTag {
+  background: #123f38;
+}
+@media (max-width: 800px) {
+  .dateToggle {
+    display: flex;
+    color: var(--blue);
+  }
+  .searchForm .calendar:not(.expanded),
+  .dateStatus {
+    display: none;
+  }
+  .searchForm .controls {
+    gap: 12px;
+  }
+  .searchForm .rdp-root {
+    --rdp-day-width: min(11.4vw, 43px);
+  }
+}
+@media (max-width: 500px) {
+  .tripOptions {
+    gap: 7px;
+  }
+  .searchChoice {
+    padding: 0 8px;
+    gap: 4px;
+    font-size: 12px;
+  }
+  .searchChoice svg:first-child {
+    display: none;
+  }
+  .priceGoal small {
+    max-width: 180px;
+  }
+  .searchForm .controls {
+    gap: 10px;
+  }
+  .searchForm .route .field {
+    font-size: 13px;
+  }
+  .searchForm .travelers {
+    grid-template-columns: 1fr 1fr;
+  }
+  .searchForm .travelers label:last-child {
+    grid-column: 1/-1;
+  }
+  .flightList .right strong {
+    font-size: 17px;
+  }
+  .flightList .right .goalTag {
+    font-size: 10px;
+    padding: 2px 4px;
+  }
+  .searchForm .calendar {
+    max-width: 100%;
+  }
+}
+@container (max-width:600px) {
+  .quickSort .moreFilters {
+    display: flex;
+    border: 1px solid var(--border);
+    gap: 3px;
+    margin-left: auto;
+  }
+  .quickSort button {
+    padding: 0 8px;
+    font-size: 12px;
+    min-height: 40px;
+  }
+  .tools .collapsibleTools {
+    display: none;
+  }
+}
+@container (max-width:330px) {
+  .quickSort button {
+    padding: 0 5px;
+  }
+}
+.choiceBody .doneChoice {
+  margin: 8px 0 0 auto;
+  padding: 6px 12px;
+  background: var(--paper);
+  color: var(--blue);
+}
+.editDates {
+  display: inline;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+}
+.editDates:hover {
+  text-decoration: underline;
+}
+.resultsHeading .editRoute[aria-expanded="true"],
+.resultsHeading .editDates[aria-expanded="true"] {
+  background: transparent;
+  color: inherit;
+}
+@container (max-width:330px) {
+  .quickSort {
+    gap: 1px;
+  }
+  .quickSort .moreFilters svg {
+    display: none;
+  }
+}

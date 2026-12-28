@@ -2,8 +2,9 @@ import { useAccount } from "./Account";
 import { confirmStop } from "./watchView";
 import { preferences, flags } from "./insights";
 import { matches, setFilters, filterLabels } from "./filters";
-import { useRef, useState } from "react";
-import { Eye, EyeOff, Check, X } from "lucide-react";
+import { useEffect,useRef, useState } from "react";
+import EmailSettings,{useNotificationStatus} from "./EmailSettings";
+import { Bell,Eye, EyeOff, Check, X } from "lucide-react";
 
 export function stopSummary({ minStops: min, maxStops: max }) {
   if (max === 0) return "Nonstop";
@@ -44,6 +45,7 @@ export function sameSearch(w, r, names) {
   const t = w.trip,
     stops = savedStops(t);
   return (
+    w.status !== "ended" &&
     w.search &&
     preferences(t) === preferences(r) &&
     JSON.stringify(Object.entries(t.filters || {}).sort()) ===
@@ -74,6 +76,15 @@ export function SearchActions({
   const [error, setError] = useState("");
   const saved = rows?.find((w) => sameSearch(w, r, selected));
   const editing = rows?.find((w) => sameSearch(w, r, names));
+  const notifications=useRef(null);
+  const status=useNotificationStatus({mail:editing?.mail,target:Number(amount)});
+  const savedStatus=useNotificationStatus(saved||{});
+  useEffect(()=>{
+    if(user&&rows&&history.state?.resumeWatch){
+     history.replaceState(null,"",location.href);
+     open();
+    }
+  },[user,rows]);
   const available = [...new Set(r.fares.map((f) => f.airline))];
   const best = r.fares.find(
     (f) =>
@@ -81,7 +92,7 @@ export function SearchActions({
   );
   function open() {
     if (!user) {
-      signIn();
+      signIn("watch");
       return;
     }
     setNames(selected);
@@ -96,6 +107,7 @@ export function SearchActions({
   }
   async function submit(remove) {
     if (remove && !confirmStop(editing)) return;
+    setError("");
     setBusy(true);
     try {
       const res = remove
@@ -123,12 +135,17 @@ export function SearchActions({
   return (
     <>
       <div className="actions">
+      {saved&&<button type="button" className="savedAlerts" aria-label={"Email notifications for this search, "+savedStatus} aria-haspopup="dialog" onClick={()=>notifications.current.showModal()}><Bell size={15}/>{["On","Off","Paused"].includes(savedStatus)?"Email "+savedStatus.toLowerCase():savedStatus}</button>}
         <button className="watchButton" disabled={!rows} onClick={open}>
           {saved ? <Check size={17} /> : <Eye size={17} />}
           {saved ? "Watching" : "Watch search"}
         </button>
       </div>
-      <dialog
+      {saved&&<dialog className="dashboard watchEmailDialog" ref={notifications} aria-label="Notifications for this search">
+       <div className="dialogTitle"><h2>{r.origin} {r.back?"↔":"→"} {r.destination}</h2><button type="button" aria-label="Close notifications" onClick={()=>notifications.current.close()}><X size={18}/></button></div>
+       <EmailSettings watch={saved} refresh={refresh}/>
+      </dialog>}
+      <dialog className="watchSetup"
         ref={dialog}
         aria-labelledby="watch-heading"
         onCancel={(e) => {
@@ -161,7 +178,7 @@ export function SearchActions({
             <span>{stopSummary(r)}</span>
             <small>{preferences(r)}</small>
             <small>
-              {r.dateLabel} · {r.back ? "Round trip" : "One way"}
+              {r.dateLabel}
             </small>
             {Object.keys(r.filters).length > 0 && (
               <small>{filterLabels(r.filters).join(" · ")}</small>
@@ -211,7 +228,7 @@ export function SearchActions({
           <div className="best">
             {best ? (
               <>
-                <b>${best.price}</b> lowest now · {best.airline}
+                <b>{r.back?"From ":""}${best.price}</b> · {best.airline}
                 {amount > 0 &&
                   (best.price <= amount
                     ? " · Within budget"
@@ -221,16 +238,11 @@ export function SearchActions({
               "No current matches"
             )}
           </div>
-          <small>
-            Checks the lowest matching fare every 6 hours while the server runs.
-            {r.back &&
-              "This tracks starting prices. Choose a return to watch an exact round trip. "}
-            Your target flags deals. Shortlisted flights and sorting only affect
-            this view.
-          </small>
+          <small>Tracks the lowest {r.back?"starting round-trip ":""}fare matching these filters every 6 hours. {r.back&&"Choose a return to watch an exact itinerary."}</small>
+          <small className="watchEmailNote"><Bell size={14}/> {status==="On"?"Email alerts are on.":status==="Off"?"Email is off. You can turn it on after saving.":status==="Paused"?"All email alerts are paused.":status==="Verify email"?"Verify your email in Notifications to receive alerts.":status==="Set a target"?"Add a target to receive target alerts.":"Email settings "+status.toLowerCase()+"."}</small>
           {error && <p role="alert">{error}</p>}
           <button className="watchButton" disabled={busy || !best}>
-            {editing ? "Update price target" : "Start watching"}
+            {busy?"Saving…":editing ? "Save watch" : "Start watching"}
           </button>
           {editing && (
             <button

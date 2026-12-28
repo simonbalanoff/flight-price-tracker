@@ -1,26 +1,23 @@
 import { navigate, followLink } from "./navigation";
 import { Accounts, AccountButton, useAccount, Profile } from "./Account";
 import { Recent, Theme, Skeleton } from "./HomeTools";
-import SearchForm,{iso} from "./SearchForm";
+import SearchForm, { iso } from "./SearchForm";
 import { flags } from "./insights";
 import Watchlist from "./Dashboard";
 import { Results } from "./Flights";
 import { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 
-import {
-  RefreshCw,
-  Plane,
-
-  Search,
-  Eye,
-
-} from "lucide-react";
+import { RefreshCw, Plane, Search, Eye } from "lucide-react";
 import { directory } from "./Airport";
 import "react-day-picker/style.css";
 import "./style.css";
 import "./navigation.css";
 import "./search.css";
+import "./results.css";
+import SearchHelp from "./SearchHelp";
+import {NotificationProvider} from "./EmailSettings";
+import "./polish.css";
 
 const display = (d) =>
   d?.toLocaleDateString("en-US", {
@@ -80,8 +77,10 @@ function Router() {
       .catch(() => setAirportError(true));
     return () => clearInterval(timer);
   }, []);
-  return <App key={page} {...{ airports, airportError, rows, refresh }} />;
+  return <NotificationProvider><App key={page} {...{ airports, airportError, rows, refresh }} /></NotificationProvider>;
 }
+const onWatchPage=()=>["#watching","#watching/notifications"].includes(location.hash);
+
 function App({ airports, airportError, rows, refresh }) {
   const [{ params, profilePage, resultsPage, parseDay, trip }] = useState(
     () => {
@@ -138,13 +137,15 @@ function App({ airports, airportError, rows, refresh }) {
       : trip;
 
   const [watching, setWatching] = useState(
-    !!user && location.hash === "#watching",
+    !!user && onWatchPage(),
   );
 
+  const heading = watching?"Watching":profilePage?"My account":resultsPage?trip.origin+" to "+trip.destination:"Find a flight";
+  useEffect(()=>{document.title=heading+" | Flight Tracker"},[heading]);
   const activeCount = rows?.filter((w) => w.status !== "ended").length || 0;
   useEffect(() => {
     function sync() {
-      setWatching(!!user && location.hash === "#watching");
+      setWatching(!!user && onWatchPage());
     }
     window.addEventListener("popstate", sync);
     return () => window.removeEventListener("popstate", sync);
@@ -163,6 +164,11 @@ function App({ airports, airportError, rows, refresh }) {
     const controller = new AbortController();
     function failed(message) {
       if (controller.signal.aborted) return;
+      if(user && onWatchPage()){
+        history.replaceState(null,"","/#watching");
+        window.dispatchEvent(new Event("appnavigate"));
+        return;
+      }
       const query = new URLSearchParams(location.search);
       query.delete("fresh");
       query.delete("tab");
@@ -216,6 +222,7 @@ function App({ airports, airportError, rows, refresh }) {
   }, []);
   return (
     <>
+      <button className="skipContent" onClick={()=>document.getElementById("content").focus()}>Skip to content</button>
       <header className="appHeader">
         <nav aria-label="Main">
           <a className="brand" href="/" aria-label="Flight Tracker home">
@@ -235,6 +242,7 @@ function App({ airports, airportError, rows, refresh }) {
                   "",
                   location.pathname + location.search,
                 );
+                window.scrollTo(0,0);
                 setWatching(false);
               }}
             >
@@ -245,7 +253,7 @@ function App({ airports, airportError, rows, refresh }) {
               aria-current={watching ? "page" : undefined}
               onClick={() => {
                 if (!user) {
-                  open();
+                  open("watching");
                   return;
                 }
                 refresh();
@@ -255,6 +263,7 @@ function App({ airports, airportError, rows, refresh }) {
                     "",
                     location.pathname + location.search + "#watching",
                   );
+                window.scrollTo(0,0);
                 setWatching(true);
               }}
             >
@@ -271,7 +280,7 @@ function App({ airports, airportError, rows, refresh }) {
           </div>
         </nav>
       </header>
-      <main>
+      <main id="content" tabIndex={-1}>
         {toast && !watching && (
           <div className="searchToast" role="alert">
             <span>{toast}</span>
@@ -284,9 +293,9 @@ function App({ airports, airportError, rows, refresh }) {
           {profilePage && <Profile airports={airports} />}
           {!resultsPage && !profilePage && (
             <>
-              <h1>Find a flight</h1>
-<SearchForm trip={defaults} {...{airports,airportError}}/>
-{user && <Recent />}
+              <SearchHelp guest={!user} first={!params.has("origin")&&(!user||rows?.length===0)} canReset={params.has("origin")}/>
+              <SearchForm trip={defaults} {...{ airports, airportError }} />
+              {user && <Recent />}
             </>
           )}
           {resultsPage && (
@@ -296,7 +305,7 @@ function App({ airports, airportError, rows, refresh }) {
                 {result.fares && (
                   <div className="fareRefresh">
                     <small>
-                      {result.cachedSeconds == null ? "Checked" : "Cached"}{" "}
+                      Checked{" "}
                       {result.checkedAt}
                     </small>
                     <button
@@ -314,9 +323,20 @@ function App({ airports, airportError, rows, refresh }) {
                 )}
               </div>
               {busy ? (
-                <Skeleton />
+                <Skeleton trip={trip} />
               ) : (
-                <Results rows={rows} refresh={refresh} result={result} editor={<SearchForm trip={trip} {...{airports,airportError}} editing/>} />
+                <Results
+                  rows={rows}
+                  refresh={refresh}
+                  result={result}
+                  editor={(target) => (
+                    <SearchForm
+                      trip={{ ...trip, target }}
+                      {...{ airports, airportError }}
+                      editing
+                    />
+                  )}
+                />
               )}
             </>
           )}

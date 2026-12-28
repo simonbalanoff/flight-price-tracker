@@ -63,8 +63,11 @@ def add(args, item, target, market, *, owner, search=False):
         if cursor.rowcount:
             observe(db, cursor.lastrowid, item, market, "ok")
         else:
-            db.execute("UPDATE watches SET target=? WHERE trip=? AND flight=? AND owner=?",
-                       (target, trip, flight, owner))
+            previous = db.execute("SELECT id,archived FROM watches WHERE trip=? AND flight=? AND owner=?",
+                                  (trip, flight, owner)).fetchone()
+            db.execute("UPDATE watches SET target=?,archived=0 WHERE id=?", (target, previous["id"]))
+            if previous["archived"]:
+                observe(db, previous["id"], item, market, "ok")
 
 
 def listing(owner):
@@ -74,14 +77,29 @@ def listing(owner):
             args = unpack(row["trip"])
             samples = db.execute("SELECT stamp,price FROM observations WHERE watch=? ORDER BY rowid",
                                  (row["id"],)).fetchall()
+            departed = args.depart < date.today()
+            ended = departed or bool(row["archived"])
+            delay = 3600 if row["status"] == "failed" else INTERVAL
             result.append(dict(id=row["id"], mail=alerts.rule(db, owner, row["id"]), trip=json.loads(row["trip"]),
                                search=row["flight"] == "*",
                                item=json.loads(row["details"]), target=row["target"],
                                market=json.loads(row["market"] or "null"),
                                url=track.prepare(args)[2], checked=row["checked"],
                                prices=[s["price"] for s in samples], seen=samples[-1]["stamp"],
-                               status="ended" if args.depart < date.today() else row["status"]))
+                               stamps=[s["stamp"] for s in samples], departed=departed,
+                               nextCheck=None if ended else row["checked"] + delay,
+                               status="ended" if ended else row["status"]))
         return result
+
+
+def archive(key, owner, archived):
+    with closing(connect()) as db, db:
+        changed = db.execute("""UPDATE watches SET archived=? WHERE id=? AND owner=?
+                              AND json_extract(trip,'$.depart') >= ?""",
+                             (archived, key, owner, date.today().isoformat()))
+        if changed.rowcount and archived:
+            db.execute("DELETE FROM mail_queue WHERE watch=?", (key,))
+        return changed.rowcount
 
 
 def remove(key, owner):
@@ -101,52 +119,77 @@ def check_due():
     with lock, closing(connect()) as db:
         # Skip archived rows and recheck interrupted lookups sooner than valid results.
         now = time.time()
-        due = db.execute("""SELECT * FROM watches WHERE json_extract(trip,'$.depart') >= ?
+        due = db.execute("""SELECT * FROM watches WHERE archived=0 AND json_extract(trip,'$.depart') >= ?
                             AND (checked<=? OR (status='failed' AND checked<=?)) ORDER BY trip""",
                          (date.today().isoformat(), now - INTERVAL, now - 3600)).fetchall()
-        for trip, group in groupby(sorted(due, key=search_group), search_group):
-            args = unpack(trip)
-            if args.depart < date.today():
-                continue
-            try:
-                choices, market = flights.fetch(track.make_query(args), args)
-                items = {item["id"]: item for item in choices}
-                status = "missing"
-            except Exception:
-                logging.exception("Watch check failed")
-                items, market, status = {}, None, "failed"
-            # Fetch each selected outbound's returns once, outside SQLite transactions.
-            returns = {}
-            for row in group:
-                item_status = status
-                if "~" in row["flight"]:
-                    out_id, in_id = row["flight"].split("~", 1)
-                    out = items.get(out_id)
-                    item = None
-                    if out:
-                        if out_id not in returns:
-                            try:
-                                options, _ = flights.fetch(track.make_query(args), args, outbound=out)
-                                returns[out_id] = {f["id"]: f for f in options}
-                            except Exception:
-                                logging.exception("Return check failed")
-                                returns[out_id] = None
-                        if returns[out_id] is None:
-                            item_status = "failed"
-                        elif in_id in returns[out_id]:
-                            item = pair(out, returns[out_id][in_id])
-                elif row["flight"] == "*":
-                    criteria = json.loads(row["trip"])
-                    item = best_match(items.values(), criteria["watch_airlines"], criteria.get("filters"))
-                else:
-                    item = items.get(row["flight"])
-                with db:
-                    current = db.execute("SELECT * FROM watches WHERE id=?", (row["id"],)).fetchone()
-                    if not current:
-                        continue
-                    if item:
-                        alerts.enqueue(db, current, item, int(time.time()))
-                    observe(db, row["id"], item, market, "ok" if item else item_status)
+        check_rows(db, due)
+
+
+def refresh(key, owner):
+    with closing(connect()) as db:
+        if not lock.acquire(blocking=False):
+            return {"error": "A fare check is in progress. Try again shortly."}, 409
+        try:
+            row = db.execute("""SELECT * FROM watches WHERE id=? AND owner=? AND archived=0
+                                AND json_extract(trip,'$.depart') >= ?""",
+                             (key, owner, date.today().isoformat())).fetchone()
+            if not row:
+                return {"error": "Active watch not found."}, 404
+            check_rows(db, [row])
+            current = db.execute("SELECT status FROM watches WHERE id=? AND owner=? AND archived=0",
+                                 (key, owner)).fetchone()
+            if not current:
+                return {"error": "Watch is no longer active."}, 409
+            return {"status": current["status"]}, 200
+        finally:
+            lock.release()
+
+
+def check_rows(db, rows):
+    for trip, group in groupby(sorted(rows, key=search_group), search_group):
+        args = unpack(trip)
+        if args.depart < date.today():
+            continue
+        try:
+            choices, market = flights.fetch(track.make_query(args), args)
+            items = {item["id"]: item for item in choices}
+            status = "missing"
+        except Exception:
+            logging.exception("Watch check failed")
+            items, market, status = {}, None, "failed"
+        # Fetch each selected outbound's returns once, outside SQLite transactions.
+        returns = {}
+        for row in group:
+            item_status = status
+            if "~" in row["flight"]:
+                out_id, in_id = row["flight"].split("~", 1)
+                out = items.get(out_id)
+                item = None
+                if out:
+                    if out_id not in returns:
+                        try:
+                            options, _ = flights.fetch(track.make_query(args), args, outbound=out)
+                            returns[out_id] = {f["id"]: f for f in options}
+                        except Exception:
+                            logging.exception("Return check failed")
+                            returns[out_id] = None
+                    if returns[out_id] is None:
+                        item_status = "failed"
+                    elif in_id in returns[out_id]:
+                        item = pair(out, returns[out_id][in_id])
+            elif row["flight"] == "*":
+                criteria = json.loads(row["trip"])
+                item = best_match(items.values(), criteria["watch_airlines"], criteria.get("filters"))
+            else:
+                item = items.get(row["flight"])
+            with db:
+                db.execute("BEGIN IMMEDIATE")
+                current = db.execute("SELECT * FROM watches WHERE id=?", (row["id"],)).fetchone()
+                if not current or current["archived"] or args.depart < date.today():
+                    continue
+                if item:
+                    alerts.enqueue(db, current, item, int(time.time()))
+                observe(db, row["id"], item, market, "ok" if item else item_status)
 
 
 def run():

@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from "react";
-import { CalendarDays, MapPin, Luggage, ArrowLeftRight } from "lucide-react";
-import { matches, duration } from "./filters";
+import { CalendarDays, MapPin, Luggage } from "lucide-react";
+import { matches } from "./filters";
 import { queryFields, shift } from "./insights";
 
 async function preview(trip, changes, signal) {
@@ -331,66 +331,5 @@ function BagTable({ list, fares, removing }) {
         <small>No identical flights returned.</small>
       )}
     </>
-  );
-}
-
-export function Comparison({ list }) {
-  const [open, setOpen] = useState(false);
-  const selected = list.fares.filter((f) => list.picked.includes(f.id));
-  if (selected.length < 2) return null;
-  const rows = [
-    ["Price", (f) => "$" + f.price],
-    ["Departure", (f) => f.leave],
-    ["Arrival", (f) => f.arrive + (f.days ? " +" + f.days : "")],
-    ["Duration", (f) => duration(f.duration)],
-    ["Stops", (f) => f.via.join(", ") || "Nonstop"],
-    ["Layovers", (f) => f.layovers?.map(duration).join(", ") || "—"],
-  ];
-  return (
-    <div className="comparison">
-      <button aria-expanded={open} onClick={() => setOpen(!open)}>
-        <ArrowLeftRight size={15} />
-        {open
-          ? "Hide comparison"
-          : "Compare " + selected.length + " shortlisted flights"}
-      </button>
-      {open && (
-        <div className="card scrollTable">
-          <table>
-            <thead>
-              <tr>
-                <th>Shortlist</th>
-                {selected.map((f) => (
-                  <th key={f.id}>
-                    {f.airline}
-                    <small>{f.numbers.join(" / ")}</small>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map(([name, get]) => (
-                <tr key={name}>
-                  <th>{name}</th>
-                  {selected.map((f) => (
-                    <td key={f.id}>{get(f)}</td>
-                  ))}
-                </tr>
-              ))}
-              <tr>
-                <th>Booking</th>
-                {selected.map((f) => (
-                  <td key={f.id}>
-                    <a target="_blank" rel="noreferrer" href={f.itinerary}>
-                      Google Flights ↗
-                    </a>
-                  </td>
-                ))}
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
   );
 }
