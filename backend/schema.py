@@ -64,7 +64,7 @@ def email_schema(db):
         db.execute("PRAGMA user_version=2")
 
 
-def migrate(db):
+def preferences_schema(db):
     email_schema(db)
     with lock, db:
         if db.execute("PRAGMA user_version").fetchone()[0] >= 3:
@@ -73,3 +73,16 @@ def migrate(db):
         if db.execute("PRAGMA user_version").fetchone()[0] < 3:
             db.execute("ALTER TABLE users ADD COLUMN max_stops INTEGER")
             db.execute("PRAGMA user_version=3")
+
+
+def migrate(db):
+    preferences_schema(db)
+    with lock, db:
+        if db.execute("PRAGMA user_version").fetchone()[0] >= 4:
+            return
+        db.execute("BEGIN IMMEDIATE")
+        if db.execute("PRAGMA user_version").fetchone()[0] < 4:
+            db.execute("""CREATE TABLE account_links(token TEXT PRIMARY KEY, email TEXT UNIQUE,
+                       purpose TEXT NOT NULL, created INTEGER, expires INTEGER)""")
+            db.execute("DELETE FROM invitations WHERE owner=0")
+            db.execute("PRAGMA user_version=4")

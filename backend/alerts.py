@@ -8,8 +8,10 @@ import ssl
 import time
 import tomllib
 from contextlib import closing
-from datetime import date, datetime, timezone
+from datetime import date
 from email.message import EmailMessage
+from email.utils import formataddr, parseaddr
+from html import escape
 from pathlib import Path
 
 from flask import Blueprint, g, request
@@ -33,13 +35,46 @@ def config():
     return None
 
 
-def deliver(recipient, subject, body):
+def fare_message(route, fare, summary, details, url):
+    footer = "You can change your email preferences in the Watching section of Flight Tracker."
+    plain = [route, fare, summary, ""]
+    rows = []
+    for label, value in details:
+        plain.append(f"{label}: {value}")
+        rows.append(f"""<tr>
+          <th scope="row" style="padding:12px 0;border-bottom:1px solid #e4e9ef;font-weight:400;text-align:left;color:#516378">{escape(label)}</th>
+          <td style="padding:12px 0 12px 12px;border-bottom:1px solid #e4e9ef;text-align:right">{escape(value)}</td>
+        </tr>""")
+    button = ""
+    if url and url.startswith("https://www.google.com/travel/flights"):
+        plain.extend(["", "View on Google Flights", url])
+        button = f"""<p style="margin:26px 0 0"><a href="{escape(url)}" style="display:inline-block;padding:13px 22px;background:#174e93;color:#fff;text-decoration:none;font-size:15px;font-weight:bold;border-radius:5px">View on Google Flights</a></p>"""
+    plain.extend(["", footer])
+    html = f"""<!doctype html><html lang="en"><body style="margin:0;background:#f3f5f8">
+    <div style="max-width:520px;margin:auto;padding:24px 12px;font:15px/1.5 Arial,sans-serif;color:#172c46">
+      <div style="padding:18px 24px;background:#142e50;color:white;font-size:17px;font-weight:bold">Flight Tracker</div>
+      <div style="padding:24px;background:white">
+        <h1 style="font-size:22px;margin:0 0 12px">{escape(route)}</h1>
+        <div style="font-size:34px;line-height:1.2;font-weight:bold">{escape(fare)}</div>
+        <p style="margin:6px 0 18px;color:#42566e">{escape(summary)}</p>
+        <table width="100%" style="border-collapse:collapse;font-size:14px;color:#172c46">{''.join(rows)}</table>
+        {button}
+      </div>
+      <p style="color:#52657a;font-size:12px;margin:16px 8px">{footer}</p>
+    </div></body></html>"""
+    return "\n".join(plain), html
+
+
+def deliver(recipient, subject, body, html=None):
     settings = config()
     if not settings:
         raise OSError("Mail not configured")
     msg = EmailMessage()
-    msg["To"], msg["From"], msg["Subject"] = recipient, settings["sender"], subject
+    msg["From"] = formataddr(("Flight Tracker", parseaddr(settings["sender"])[1]))
+    msg["To"], msg["Subject"] = recipient, subject
     msg.set_content(body)
+    if html:
+        msg.add_alternative(html, subtype="html")
     context = ssl.create_default_context()
     port = settings["port"]
     host = settings["host"]
@@ -142,19 +177,38 @@ def enqueue(db, row, item, now):
     if not (crossing or dropped or due) or not config():
         return
     trip=json.loads(row["trip"])
-    route=trip["origin"]+(" ↔ " if trip["back"] else " → ")+trip["destination"]
-    dates=trip["depart"]+(" – "+trip["back"] if trip["back"] else "")
-    reason="Target met" if crossing else (f"Down ${delta}" if dropped else "Fare update")
-    kind="Starting round-trip fare" if trip["back"] and not item.get("returnFlight") else "Fare"
-    lines=[f"{route} · {dates}",f"{kind}: ${price} USD · {item['airline']}",
-           f"Previous check: ${previous} USD",datetime.fromtimestamp(now,timezone.utc).strftime("Checked %b %d, %Y at %H:%M UTC")]
+    from .api import airports
+    def city(code):
+        return airports.get(code, {}).get("city") or code
+
+    route = f"{city(trip['origin'])} to {city(trip['destination'])}"
+    def day(iso):
+        d = date.fromisoformat(iso)
+        return f"{d.strftime('%B')} {d.day}, {d.year}"
+
+    estimated = trip["back"] and not item.get("returnFlight")
+    fare = f"From ${price:,}" if estimated else f"${price:,}"
+    if crossing:
+        subject = f"Target met for {route} at ${price:,}"
+        summary = (f"${target-price:,} below your target." if price < target
+                   else "This fare matches your target.")
+    elif dropped:
+        subject = f"{route}: Down ${delta:,} to ${price:,}"
+        summary = f"The fare has dropped by ${delta:,} since the previous check."
+    else:
+        subject = f"Fare update for {route}: {fare}"
+        summary = ("The fare has not changed since the previous check." if not delta else
+                   f"The fare is ${abs(delta):,} {'lower' if delta > 0 else 'higher'} than at the previous check.")
+    details = [("Airports", f"{trip['origin']} to {trip['destination']}"),
+               ("Departure", day(trip["depart"]))]
+    if trip["back"]:
+        details.append(("Return", day(trip["back"])))
+    details.extend([("Airline", item["airline"]), ("Previous fare", f"${previous:,}")])
     if target:
-        lines.append(f"Your target: ${target}")
-    if item.get("itinerary"):
-        lines.extend(["","Check Google Flights:",item["itinerary"]])
-    lines.extend(["","Manage or pause email in Flight Tracker under Watching → Email."])
+        details.append(("Your target", f"${target:,}"))
+    body = json.dumps([route, fare, summary, details, item.get("itinerary")])
     db.execute("INSERT INTO mail_queue(watch,subject,body,due) VALUES(?,?,?,?)",
-               (key,f"{reason} · {route} · ${price}", "\n".join(lines), now))
+               (key,subject,body,now))
     if due:
         db.execute("UPDATE watches SET last_summary=? WHERE id=?",(now,key))
 
@@ -171,7 +225,10 @@ def flush(db):
             continue
         if json.loads(msg["trip"])["depart"]>=date.today().isoformat():
             try:
-                deliver(msg["email"],msg["subject"],msg["body"])
+                body = msg["body"]
+                # Earlier queued messages contain only plain text.
+                parts = fare_message(*json.loads(body)) if body.startswith("[") else (body,)
+                deliver(msg["email"], msg["subject"], *parts)
             except (OSError,ValueError,smtplib.SMTPException):
                 logging.warning("Fare email delivery failed")
                 if msg["tries"]<4:

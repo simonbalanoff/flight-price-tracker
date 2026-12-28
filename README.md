@@ -21,7 +21,11 @@ Rebuild after frontend changes. For live editing, run `npm --prefix frontend run
 
 For first-time setup, run `.venv/bin/python -m flask --app app owner-code` and enter the code under **Sign in** within 30 minutes. The owner inherits existing local watches and CLI history.
 
-Use your profile to invite family members and set your home airport, cabin and stop limit. Invitations are single-use and expire after seven days. Keep the database private. This server runs on localhost.
+Use your profile to set your home airport, cabin and stop limit. The owner can enter an email address and select **Send invitation**. Recipients follow the email link and choose a password. Invitations work once, expire after seven days and are replaced when resent.
+
+Select **Forgot password?** at sign-in for a single-use email link valid for 30 minutes. A reset signs out previous sessions. Invitations and recovery require SMTP and work independently of fare alert preferences.
+
+Links default to http://127.0.0.1:5050 and work only on the tracker computer. For access from other devices, configure a reachable HTTPS server and set TRACKER_URL to its HTTPS origin before starting the tracker. Keep the database private.
 
 ## Email
 

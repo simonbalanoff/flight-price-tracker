@@ -34,8 +34,11 @@ class Accounts(TestCase):
 
     def family(self):
         sign_up(self.owner)
-        code = self.owner.post("/api/invitations",json={}).json["code"]
-        sign_up(self.friend,"friend@example.org",code)
+        with patch("backend.alerts.config",return_value=True), patch("backend.alerts.deliver") as mail:
+            self.owner.post("/api/invitations",json={"email":"friend@example.org"})
+            code = mail.call_args.args[2].split("/account#")[1].split()[0]
+        res = self.friend.post("/api/account-link",json=dict(token=code,password="test-only-password"))
+        self.assertEqual(res.status_code,200)
         return code
 
     @patch("backend.flights.fetch")
@@ -84,8 +87,8 @@ class Accounts(TestCase):
 
     def test_invite_reuse_and_revocation(self):
         code=self.family()
-        body=dict(email="other@example.org",password="test-only-password",code=code)
-        self.assertEqual(self.guest.post("/api/register",json=body).status_code,400)
+        body=dict(password="test-only-password",token=code)
+        self.assertEqual(self.guest.post("/api/account-link",json=body).status_code,400)
         self.assertEqual(self.friend.post("/api/invitations",json={}).status_code,403)
         self.assertNotEqual(app.test_cli_runner().invoke(args=["owner-code"]).exit_code,0)
         self.assertEqual(self.owner.post("/api/logout",json={},headers={"Sec-Fetch-Site":"cross-site"}).status_code,403)

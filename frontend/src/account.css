@@ -149,3 +149,104 @@
   align-items: baseline;
   line-height: 1.5;
 }
+.account.access {
+  width: min(432px, 94vw);
+  padding: clamp(20px, 5vw, 32px);
+  border-radius: 18px;
+  overflow-wrap: anywhere;
+}
+.accessPage {
+  display: grid;
+  justify-content: center;
+  margin: clamp(10px, 6vh, 65px) auto;
+  padding: 0;
+}
+.accessBrand {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 700;
+  margin-bottom: 20px;
+  font-size: 15px;
+}
+.accessBrand > svg {
+  color: #2475dc;
+}
+.accessBrand button {
+  margin-left: auto;
+}
+.access h1,
+.access h2 {
+  margin: 0 0 6px;
+  font-size: 25px;
+  letter-spacing: -0.6px;
+}
+.account.access input,
+.passwordField input {
+  min-height: 46px;
+  font-size: 16px;
+}
+.account.access input[readonly] {
+  background: #8095ae16;
+  border-color: transparent;
+}
+.account.access .watchButton {
+  height: 46px;
+}
+.account.access .accountLinks {
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+}
+.access form {
+  gap: 16px;
+}
+.access .forgotLink {
+  padding: 0;
+  color: #175dc1;
+  justify-self: end;
+  font-size: 13px;
+}
+[data-theme="dark"] .access .forgotLink {
+  color: #9ac7ff;
+}
+.passwordField,
+.newPassword {
+  display: grid;
+  gap: 6px;
+}
+.passwordField > div {
+  position: relative;
+}
+.account .passwordField input {
+  padding-right: 46px;
+}
+.passwordField button {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  right: 2px;
+  width: 42px;
+  height: 42px;
+  color: inherit;
+}
+.newPassword small {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 6px;
+}
+.newPassword .valid {
+  color: #087451;
+}
+.newPassword .mismatch,
+.access [role="alert"] {
+  color: #b33929;
+}
+[data-theme="dark"] .newPassword .valid {
+  color: #64ddb3;
+}
+[data-theme="dark"] .newPassword .mismatch,
+[data-theme="dark"] .access [role="alert"] {
+  color: #ffaaa1;
+}

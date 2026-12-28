@@ -55,6 +55,8 @@ def identify():
             return {"error": "Expected JSON."}, 415
     public = {"api.search", "api.directory", "api.nearby", "api.return_options",
               "accounts.session", "accounts.authenticate", "accounts.logout"}
+    if request.path=="/api/forgot-password" or request.endpoint=="accounts.account_link":
+        return
     if request.endpoint not in public and not g.uid:
         return {"error": "Sign in to continue."}, 401
 
@@ -84,6 +86,10 @@ def sign_in(db, uid):
     return response
 
 
+def valid_email(email):
+    return len(email)<=254 and re.fullmatch(r"[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9.-]+\.[a-z]{2,}",email)
+
+
 def valid_password(value):
     return isinstance(value, str) and 11 <= len(value) <= 256
 
@@ -95,7 +101,7 @@ def authenticate():
     if not isinstance(data, dict) or not isinstance(data.get("email"), str):
         return {"error": "Enter your email and password."}, 400
     email, password = data["email"].strip().lower(), data.get("password")
-    if len(email)>254 or not re.fullmatch(r"[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9.-]+\.[a-z]{2,}",email):
+    if not valid_email(email):
         return {"error": "Enter a valid email."}, 400
     if not valid_password(password):
         return {"error": "Use a password with 11 to 256 characters."}, 400
@@ -115,7 +121,7 @@ def authenticate():
             invitation = db.execute("SELECT owner FROM invitations WHERE token=? AND expires>?",
                                     (key, time.time())).fetchone()
             setup = not db.execute("SELECT 1 FROM users").fetchone()
-            if not invitation or bool(invitation["owner"]) != setup:
+            if not invitation or not invitation["owner"] or not setup:
                 return {"error": "Invalid or expired invitation."}, 400
             if row:
                 return {"error": "This email already has an account. Sign in instead."}, 409
@@ -137,14 +143,6 @@ def logout():
     response = jsonify(ok=True)
     response.delete_cookie(COOKIE)
     return response
-
-
-@auth.post("/invitations")
-def invitation():
-    if g.uid != 1:
-        return {"error": "Only the owner can invite people."}, 403
-    with closing(watches.connect()) as db, db:
-        return {"code": invite(db)}
 
 
 @auth.patch("/preferences")
@@ -179,4 +177,129 @@ def password():
     with closing(watches.connect()) as db, db:
         db.execute("UPDATE users SET password=? WHERE id=?", (generate_password_hash(data["password"]), g.uid))
         db.execute("DELETE FROM sessions WHERE user=?", (g.uid,))
+        db.execute("DELETE FROM account_links WHERE email=?", (g.user["email"],))
         return sign_in(db, g.uid)
+
+
+def send_link(email, purpose, token):
+    from . import alerts
+    from flask import current_app
+    from html import escape
+    url = current_app.config["TRACKER_URL"] + "/account#" + token
+    if purpose == "invite":
+        title = "You’re invited to Flight Tracker"
+        text = "Create your account to follow flight prices and receive fare updates."
+        button = "Create account"
+        expiry = "7 days"
+    else:
+        title = "Reset your Flight Tracker password"
+        text = "We received a request to change your password. Use this link to choose a new one."
+        button = "Reset password"
+        expiry = "30 minutes"
+    footer = f"This link works once and expires in {expiry}. If you weren’t expecting this email, you can ignore it."
+    plain = f"{title}\n\n{text}\n\n{button}: {url}\n\n{footer}"
+    html = f"""<!doctype html><html lang="en"><body style="margin:0;background:#f3f5f8">
+    <div style="max-width:520px;margin:auto;padding:24px 12px;font:15px/1.5 Arial,sans-serif;color:#172c46">
+    <div style="padding:18px 24px;background:#142e50;color:white;font-size:17px;font-weight:bold">Flight Tracker</div>
+    <div style="padding:24px;background:white"><h1 style="font-size:22px;margin:0">{title}</h1>
+    <p>{text}</p><a href="{escape(url)}" style="display:inline-block;padding:13px 22px;background:#174e93;color:white;text-decoration:none;font-weight:bold;border-radius:5px">{button}</a></div>
+    <p style="color:#52657a;font-size:12px;margin:16px 8px">{footer}</p></div></body></html>"""
+    alerts.deliver(email,title,plain,html)
+
+
+@auth.post("/invitations")
+@auth.post("/forgot-password")
+def request_link():
+    from . import alerts
+    inviting = request.path.endswith("/invitations")
+    if inviting and g.uid != 1:
+        return {"error":"Only the owner can invite people."},403
+    data = request.get_json()
+    email = data.get("email") if isinstance(data, dict) else None
+    if not isinstance(email,str) or not valid_email(email.strip().lower()):
+        return {"error":"Enter a valid email."},400
+    if not alerts.config():
+        return {"error":"Email delivery is unavailable. Contact the tracker owner."},503
+    email = email.strip().lower()
+    purpose = "invite" if inviting else "reset"
+    now = int(time.time())
+    token = secrets.token_urlsafe(32)
+    with closing(watches.connect()) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        ip = purpose + ":" + (request.remote_addr or "local")
+        db.execute("DELETE FROM attempts WHERE stamp<?",(now-600,))
+        if db.execute("SELECT count(*) FROM attempts WHERE ip=?", (ip,)).fetchone()[0]>=10:
+            return {"error":"Too many requests. Try again in 10 minutes."},429
+        db.execute("INSERT INTO attempts VALUES (?,?)",(ip,now))
+        db.execute("DELETE FROM account_links WHERE expires<=?",(now,))
+        exists = db.execute("SELECT 1 FROM users WHERE email=?", (email,)).fetchone()
+        if inviting and exists:
+            return {"error":"This person already has an account."},409
+        if not inviting and not exists:
+            return {"ok":True}
+        if db.execute("SELECT 1 FROM account_links WHERE email=? AND created>?",(email,now-60)).fetchone():
+            if inviting:
+                return {"error":"Please wait a minute before resending."},429
+            return {"ok":True}
+        expires = now + (7*86400 if inviting else 1800)
+        db.execute("INSERT OR REPLACE INTO account_links VALUES(?,?,?,?,?)",
+                   (digest(token),email,purpose,now,expires))
+    if not inviting:
+        from threading import Thread
+        from flask import current_app
+        app = current_app._get_current_object()
+        def send_reset():
+            with app.app_context():
+                deliver_link(email, purpose, token)
+        Thread(target=send_reset, daemon=True).start()
+        return {"ok":True}
+    if not deliver_link(email,purpose,token):
+        return {"error":"Couldn’t send the invitation. Check your email settings."},502
+    return {"ok":True}
+
+
+def deliver_link(email,purpose,token):
+    import logging
+    import smtplib
+    try:
+        send_link(email,purpose,token)
+    except (OSError,ValueError,smtplib.SMTPException):
+        with closing(watches.connect()) as db, db:
+            db.execute("DELETE FROM account_links WHERE token=?",(digest(token),))
+        logging.warning("Account email delivery failed")
+        return False
+    return True
+
+
+@auth.post("/account-link")
+def account_link():
+    data=request.get_json()
+    token=data.get("token") if isinstance(data,dict) else None
+    invalid={"error":"This link has expired or was already used. Request a new link."},400
+    if not isinstance(token,str) or len(token)!=43:
+        return invalid
+    with closing(watches.connect()) as db, db:
+        db.execute("BEGIN IMMEDIATE")
+        row=db.execute("SELECT * FROM account_links WHERE token=? AND expires>?",
+                       (digest(token),time.time())).fetchone()
+        if not row:
+            return invalid
+        email=row["email"]
+        if "password" not in data:
+            return {"email":email,"purpose":row["purpose"]}
+        if not valid_password(data["password"]):
+            return {"error":"Use a password with 11 to 256 characters."},400
+        user=db.execute("SELECT id FROM users WHERE email=?", (email,)).fetchone()
+        hashed=generate_password_hash(data["password"])
+        if row["purpose"]=="invite":
+            if user:
+                return invalid
+            uid=db.execute("INSERT INTO users(email,password,verified) VALUES(?,?,1)",(email,hashed)).lastrowid
+        else:
+            if not user:
+                return invalid
+            uid=user["id"]
+            db.execute("UPDATE users SET password=?,verified=1 WHERE id=?",(hashed,uid))
+            db.execute("DELETE FROM sessions WHERE user=?",(uid,))
+        db.execute("DELETE FROM account_links WHERE email=?",(email,))
+        return sign_in(db,uid)
