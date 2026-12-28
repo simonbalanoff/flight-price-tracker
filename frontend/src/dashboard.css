@@ -61,10 +61,6 @@
   background: var(--action);
   color: var(--surface);
 }
-.alertSettings {
-  padding: 14px 16px;
-  margin-bottom: 15px;
-}
 .dashboard .alertControl .toolButtons {
   display: flex;
   align-items: center;
@@ -441,7 +437,7 @@
 .watchActions,
 .watchActions > div,
 .graphTitle,
-.graphReadout,
+.historyKeys,
 .dashboardMessage {
   display: flex;
   align-items: center;
@@ -540,30 +536,138 @@
   margin-top: 10px;
   font-size: 14px;
 }
-.graphReadout {
-  color: var(--soft);
-  font-size: 12px;
+.historyKeys {
   gap: 10px;
-  margin-top: 8px;
+  margin: 10px 0 6px;
 }
-.graphReadout strong {
+.watchGraph .routeKey {
+  --series: var(--gain);
+}
+.watchGraph {
+  --series: var(--action);
+}
+.historyKeys button {
+  display: grid;
+  flex: 1;
+  text-align: left;
+  grid-template-columns: 1fr auto;
+  border: 1px solid var(--edge);
+  background: var(--surface);
+  border-radius: 10px;
   color: var(--ink);
-  font-size: 19px;
+  padding: 10px 12px;
+  gap: 3px;
+  font-size: 13px;
+}
+#root .historyKeys button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--series) 6%, var(--surface));
+  border-color: color-mix(in srgb, var(--series) 40%, var(--edge));
+}
+.historyKeys button:disabled {
+  opacity: 1;
+  cursor: default;
+}
+#root .historyKeys button:enabled:hover {
+  border-color: var(--series);
+}
+.historyKeys span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+}
+.historyKeys span svg {
+  color: var(--series);
+}
+.historyKeys .historyStats {
+  grid-column: 1/-1;
+  margin-top: 2px;
+}
+.historyKeys button[aria-pressed="false"] {
+  --series: var(--soft);
+}
+.historyKeys i {
+  width: 18px;
+  border-top: 3px solid var(--series);
+}
+.historyKeys .routeKey i {
+  border-top-style: dashed;
+}
+.historyKeys strong {
+  grid-row: 1/3;
+  grid-column: 2;
+  color: var(--series);
+  font-size: 21px;
+}
+.historyKeys small,
+.historyHint {
+  font-size: 12px;
+  font-weight: 400;
+}
+.historyHint {
+  display: block;
+  margin-top: 10px;
+  line-height: 1.5;
+}
+.historyAxis {
+  margin: 0 0 0 50px;
+  font-size: 13px;
 }
 .watchPlot {
   position: relative;
-  height: 112px;
-  margin: 4px 6px 10px;
-  color: var(--action);
-  background: linear-gradient(
-    to bottom,
-    transparent 49%,
-    var(--edge) 50%,
-    transparent 51%
-  );
+  height: 135px;
+  margin: 6px 8px 2px 54px;
+  background: repeating-linear-gradient(
+      to bottom,
+      transparent 0 calc(40% - 1px),
+      var(--edge) calc(40% - 1px) 40%
+    )
+    0 -40.5px;
 }
 .watchPlot svg,
-.watchPlot input {
+.watchPlot i {
+  color: var(--series);
+}
+.axisPrice {
+  position: absolute;
+  right: calc(100% + 10px);
+  transform: translateY(-50%);
+  color: var(--soft);
+  font-size: 12px;
+}
+.historyGuide {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px dotted var(--soft);
+}
+@media (max-width: 600px) {
+  .historyKeys button {
+    min-width: 0;
+    grid-template-columns: 1fr;
+    padding: 8px;
+  }
+  .historyKeys span {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .historyKeys i {
+    width: 12px;
+  }
+  .historyKeys strong {
+    grid-column: 1;
+    grid-row: 2;
+    font-size: 18px;
+  }
+  .historyKeys small {
+    font-size: 11px;
+  }
+  .historyKeys {
+    gap: 6px;
+  }
+}
+.watchPlot svg,
+.watchPlot .historySlider {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -579,7 +683,7 @@
   background: currentColor;
   box-shadow: 0 0 0 3px var(--surface);
 }
-.watchPlot input {
+.watchPlot .historySlider {
   opacity: 0;
   cursor: crosshair;
 }
@@ -662,5 +766,161 @@
   .watchSummary .quote small,
   .watchSummary .watchRoute small {
     font-size: 11px;
+  }
+}
+.historyControls,
+.historyControls > div {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.historyControls {
+  justify-content: space-between;
+  min-height: 34px;
+  gap: 8px;
+}
+.historyControls > div {
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--tint);
+}
+.historyControls button {
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--soft);
+  border-radius: 7px;
+}
+#root .historyControls button[aria-pressed="true"] {
+  color: var(--action);
+  background: var(--surface);
+  box-shadow: 0 1px 3px #14284221;
+}
+.historyControls .resumeChart {
+  color: var(--action);
+}
+.historyControls small {
+  font-size: 12px;
+}
+.historySlider {
+  touch-action: pan-y;
+  user-select: none;
+}
+.watchPlot:focus-within:not(:has(:focus-visible)) {
+  outline: none;
+}
+.targetGuide {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 2px dotted var(--warning);
+}
+.historyGuide {
+  pointer-events: none;
+}
+.historyKeys button {
+  min-width: 0;
+}
+@media (max-width: 600px) {
+  .historyControls button {
+    padding: 7px;
+  }
+  .historyKeys .historyStats {
+    font-size: 11px;
+    line-height: 1.5;
+  }
+}
+.historyLegend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px clamp(10px, 2vw, 22px);
+  margin-top: 12px;
+  color: var(--soft);
+  font-size: 12px;
+  font-weight: 550;
+}
+.historyLegend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.historyLegend span::before {
+  content: "";
+  width: 18px;
+  border-top: 2px solid var(--series);
+}
+.historyLegend .routeKey::before {
+  border-top-style: dashed;
+}
+.historyLegend .targetKey::before {
+  border-top: 2px dotted var(--warning);
+}
+.historyKeys .historyStats {
+  text-wrap: balance;
+}
+.historyControls {
+  min-height: 38px;
+}
+@media (max-width: 450px) {
+  .historyControls {
+    gap: 3px;
+  }
+  .historyControls button {
+    font-size: 11px;
+    padding-inline: 6px;
+  }
+  .historyControls .resumeChart {
+    padding-inline: 0;
+  }
+  .historyControls small {
+    font-size: 11px;
+  }
+  .historyKeys span {
+    flex-wrap: wrap;
+  }
+}
+
+.emailPrefs .mailMode select {
+  width: 205px;
+}
+.mailSummary {
+  display: block;
+  color: var(--soft);
+  margin: 0 0 12px;
+}
+.accountMail .emailPrefs {
+  padding: 0;
+}
+.accountMail .mailScope {
+  display: block;
+  line-height: 1.5;
+  margin: 0 0 12px;
+}
+.accountMail .emailPrefs form {
+  gap: 0;
+}
+.accountMail .emailPrefs .mailRow {
+  margin: 0;
+  letter-spacing: normal;
+  font-weight: 500;
+}
+.accountMail .mailButtons {
+  margin-top: 0;
+}
+.accountMail .emailPrefs select {
+  height: 36px;
+}
+.accountMail .emailPrefs .watchButton {
+  width: auto;
+  padding: 8px 18px;
+}
+@media (max-width: 480px) {
+  .emailPrefs .mailMode select {
+    width: 100%;
+  }
+  .accountMail .emailPrefs .mailRow select {
+    width: 125px;
   }
 }

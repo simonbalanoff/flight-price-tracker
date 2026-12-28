@@ -294,7 +294,7 @@ export function SearchActions({
                 : status === "Paused"
                   ? "All email alerts are paused."
                   : status === "Verify email"
-                    ? "Verify your email in Notifications to receive alerts."
+                    ? "Verify your email in Account under Notifications."
                     : status === "Set a target"
                       ? "Add a target to receive target alerts."
                       : "Email settings " + status.toLowerCase() + "."}

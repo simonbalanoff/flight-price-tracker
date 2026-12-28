@@ -1,3 +1,4 @@
+import { CheckSquare, Square } from "lucide-react";
 import { useState } from "react";
 
 export function departureLabel(depart) {
@@ -58,105 +59,379 @@ export function insights(prices) {
   return notes;
 }
 
-export default function WatchHistory({ watch }) {
-  const { prices, stamps = [] } = watch;
-  const [cursor, setCursor] = useState(null);
-  const last = prices.length - 1;
-  const index = Math.min(cursor ?? last, last);
-  const low = Math.min(...prices),
-    high = Math.max(...prices);
-  const x = (i) => (last ? (100 * i) / last : 50);
-  const y = (i) =>
-    high === low ? 50 : 92 - ((prices[i] - low) * 84) / (high - low);
-  const points = prices.map((p, i) => x(i) + "," + y(i)).join(" ");
-  const stamp = stamps[index] ?? (index === last ? watch.seen : null);
-  const label = stamp
-    ? new Date(stamp * 1000).toLocaleString([], {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-        hour: "numeric",
-        minute: "2-digit",
-      })
-    : "Check " + (index + 1);
-  const delta = prices[last] - prices[0];
+const day = 86400000;
+const dateLabel = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+});
+const timeLabel = new Intl.DateTimeFormat("en-US", {
+  hour: "numeric",
+  minute: "2-digit",
+});
+
+function routeHistory(market) {
+  if (
+    !market?.prices?.length ||
+    (!market.dates && (!market.start || !market.end))
+  )
+    return [];
+  const { prices, dates, start, end } = market;
+  const step =
+    (Date.parse(end) - Date.parse(start)) / Math.max(1, prices.length - 1);
+  return prices.map((price, i) => {
+    // Older snapshots stored only the date bounds. Preserve calendar dates in local time.
+    const iso =
+      dates?.[i] ??
+      new Date(Date.parse(start) + Math.round((i * step) / day) * day)
+        .toISOString()
+        .slice(0, 10);
+    return {
+      price,
+      time: Date.parse(iso + "T00:00:00"),
+      route: true,
+      estimated: !dates && step !== day && i > 0 && i < prices.length - 1,
+    };
+  });
+}
+
+function when(point) {
   return (
-    <section className="watchGraph">
+    (point.estimated ? "Approx. " : "") +
+    dateLabel.format(point.time) +
+    (point.route ? "" : " · " + timeLabel.format(point.time))
+  );
+}
+
+export default function WatchHistory({ watch }) {
+  const [shown, setShown] = useState({ watch: true, route: true });
+  const [period, setPeriod] = useState(0);
+  const [pinned, setPinned] = useState(false);
+  const [cursor, setCursor] = useState(null);
+  const tracked = watch.prices.map((price, i) => ({
+    price,
+    time: (watch.stamps?.[i] ?? watch.seen) * 1000,
+  }));
+  const route = routeHistory(watch.market);
+  const series = [{ name: "Your watch", key: "watch", data: tracked }];
+  if (route.length) series.push({ name: "Route", key: "route", data: route });
+  const enabled = series.filter((s) => shown[s.key]);
+  const empty = enabled.length === 0;
+  const latest = Math.max(...enabled.map((s) => s.data.at(-1).time));
+  const earliest = Math.min(...enabled.map((s) => s.data[0].time));
+  const periods = [7, 30].filter((n) => latest - earliest > n * day);
+  const span = periods.includes(period) ? period : 0;
+  const from = span ? latest - span * day : earliest;
+  const visible = enabled
+    .map((s) => ({ ...s, data: s.data.filter((p) => p.time >= from) }))
+    .filter((s) => s.data.length);
+  const points = visible.flatMap((s) => s.data).sort((a, b) => a.time - b.time);
+  function reset() {
+    setPinned(false);
+    setCursor(null);
+  }
+  const last = points.length - 1;
+  const index = Math.min(cursor ?? last, last);
+  const focus = points[index];
+  const firstTime = points[0]?.time ?? 0,
+    endTime = points[last]?.time ?? 0;
+  const fares = points.map((p) => p.price);
+  const floor = Math.min(...fares),
+    ceiling = Math.max(...fares);
+  const target = shown.watch && watch.target > 0 ? watch.target : null;
+  // A distant goal should not flatten small changes in actual fares.
+  const padding = Math.max(10, (ceiling - floor) * 0.4);
+  const showTarget =
+    target && target >= floor - padding && target <= ceiling + padding;
+  const low = showTarget ? Math.min(floor, target) : floor;
+  const high = showTarget ? Math.max(ceiling, target) : ceiling;
+  const x = (p) =>
+    endTime === firstTime
+      ? 50
+      : (100 * (p.time - firstTime)) / (endTime - firstTime);
+  const y = (p) =>
+    high === low ? 50 : 90 - (80 * (p.price - low)) / (high - low);
+  const delta = watch.prices.at(-1) - watch.prices[0];
+  const sameDay =
+    new Date(firstTime).toDateString() === new Date(endTime).toDateString();
+  const axis = sameDay ? timeLabel : dateLabel;
+
+  function nearest(e) {
+    const box = e.currentTarget.getBoundingClientRect();
+    const pos = (100 * (e.clientX - box.left)) / box.width;
+    const height = (100 * (e.clientY - box.top)) / box.height;
+    let best = Infinity,
+      found = 0;
+    points.forEach((p, i) => {
+      const distance =
+        (Math.abs(x(p) - pos) * box.width) / 100 +
+        Math.abs(y(p) - height) * 0.05;
+      if (distance < best) {
+        best = distance;
+        found = i;
+      }
+    });
+    return found;
+  }
+  function onKey(e) {
+    if (e.key === "Escape") {
+      reset();
+      return;
+    }
+    const moves = {
+      ArrowLeft: index - 1,
+      ArrowDown: index - 1,
+      ArrowRight: index + 1,
+      ArrowUp: index + 1,
+      Home: 0,
+      End: last,
+      PageUp: index + 10,
+      PageDown: index - 10,
+    };
+    if (!Object.hasOwn(moves, e.key)) return;
+    e.preventDefault();
+    setCursor(Math.max(0, Math.min(last, moves[e.key])));
+    setPinned(true);
+  }
+  const selected = visible.map((s) => {
+    if (s.data.includes(focus)) return focus;
+    // Compare only observations from the selected calendar day.
+    return s.data
+      .filter(
+        (p) =>
+          new Date(p.time).toDateString() ===
+          new Date(focus.time).toDateString(),
+      )
+      .sort(
+        (a, b) => Math.abs(a.time - focus.time) - Math.abs(b.time - focus.time),
+      )[0];
+  });
+  const description = visible
+    .map(
+      (s, i) =>
+        s.name +
+        ", " +
+        (selected[i]
+          ? "$" + selected[i].price + " on " + when(selected[i])
+          : "no check that day"),
+    )
+    .join(". ");
+  return (
+    <section className="watchGraph" aria-label="Price history">
       <div className="graphTitle">
         <b>Price history</b>
         <small>
-          {prices.length} successful {last ? "checks" : "check"}
-          {last > 0 &&
-            " · " +
-              (delta === 0
-                ? "Unchanged"
-                : (delta < 0 ? "−" : "+") + "$" + Math.abs(delta)) +
-              " since start"}
+          {tracked.length === 1
+            ? "First check"
+            : delta === 0
+              ? "Unchanged since first check"
+              : "$" +
+                Math.abs(delta) +
+                (delta < 0 ? " lower" : " higher") +
+                " since first check"}
         </small>
       </div>
-      <div className="graphReadout">
-        <strong>${prices[index]}</strong>
-        <span>{label}</span>
-      </div>
-      {last > 0 && (
-        <>
-          <div
-            className="watchPlot"
-            onPointerLeave={(e) => {
-              if (e.pointerType === "mouse") setCursor(null);
-            }}
-          >
-            <svg
-              viewBox="0 0 100 100"
-              preserveAspectRatio="none"
-              aria-hidden="true"
-            >
-              <polygon
-                points={"0,100 " + points + " 100,100"}
-                fill="currentColor"
-                opacity=".08"
-              />
-              <polyline
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                vectorEffect="non-scaling-stroke"
-                points={points}
-              />
-            </svg>
-            <i style={{ left: x(index) + "%", top: y(index) + "%" }} />
-            <input
-              type="range"
-              min="0"
-              max={last}
-              value={index}
-              aria-label="Explore price history"
-              aria-valuetext={"$" + prices[index] + " on " + label}
-              onChange={(e) => setCursor(Number(e.target.value))}
-              onPointerMove={(e) => {
-                if (e.pointerType !== "mouse") return;
-                const box = e.currentTarget.getBoundingClientRect();
-                setCursor(
-                  Math.max(
-                    0,
-                    Math.min(
-                      last,
-                      Math.round(((e.clientX - box.left) * last) / box.width),
-                    ),
-                  ),
-                );
+      <div className="historyKeys">
+        {series.map((s) => {
+          const active = enabled.includes(s);
+          const Icon = active ? CheckSquare : Square;
+          const values = s.data.map((p) => p.price);
+          const average = Math.round(
+            values.reduce((a, b) => a + b, 0) / values.length,
+          );
+          const point =
+            cursor !== null && active
+              ? selected[visible.findIndex((v) => v.key === s.key)]
+              : s.data.at(-1);
+          return (
+            <button
+              key={s.key}
+              className={s.key === "route" ? "routeKey" : ""}
+              title={(active ? "Hide " : "Show ") + s.name.toLowerCase()}
+              aria-pressed={active}
+              onClick={() => {
+                setShown((prev) => ({ ...prev, [s.key]: !prev[s.key] }));
+                reset();
               }}
-              onBlur={() => setCursor(null)}
-            />
+            >
+              <span>
+                <i />
+                {s.name}
+                <Icon size={15} aria-hidden="true" />
+              </span>
+              <strong>{point ? "$" + point.price : "—"}</strong>
+              <small>{point ? when(point) : "No price that day"}</small>
+              {values.length > 1 && (
+                <small className="historyStats">
+                  Low ${Math.min(...values)} ·{" "}
+                  {s.key === "route" && watch.market.median
+                    ? "Median $" + Math.round(watch.market.median)
+                    : "Avg $" + average}
+                </small>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      {empty ? (
+        <small className="historyHint" role="status">
+          Select a price above to show its history.
+        </small>
+      ) : (
+        <>
+          <div className="historyControls">
+            {periods.length > 0 && (
+              <div role="group" aria-label="Chart range">
+                {[...periods, 0].map((n) => (
+                  <button
+                    key={n}
+                    aria-pressed={span === n}
+                    onClick={() => {
+                      setPeriod(n);
+                      reset();
+                    }}
+                  >
+                    {n ? n + " days" : "All"}
+                  </button>
+                ))}
+              </div>
+            )}
+            {pinned ? (
+              <button className="resumeChart" onClick={reset}>
+                Back to latest
+              </button>
+            ) : (
+              <small>
+                {target && (!showTarget || !last)
+                  ? "Target $" + target
+                  : points.length + (last ? " prices" : " price")}
+              </small>
+            )}
           </div>
-          <div className="graphTitle">
-            <small>Low ${low}</small>
+          {last === 0 && span > 0 && (
             <small>
-              Average $
-              {Math.round(prices.reduce((a, b) => a + b, 0) / prices.length)}
+              Only one price in this range. Select All to see earlier prices.
             </small>
-            <small>High ${high}</small>
-          </div>
+          )}
+          {last > 0 && (
+            <>
+              <div className="watchPlot">
+                {showTarget && (
+                  <span
+                    className="targetGuide"
+                    style={{ top: y({ price: target }) + "%" }}
+                    aria-hidden="true"
+                  />
+                )}
+                {[...visible].reverse().map((s) => (
+                  <svg
+                    key={s.key}
+                    className={s.key === "route" ? "routeKey" : ""}
+                    viewBox="0 0 100 100"
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                  >
+                    <polyline
+                      points={s.data.map((p) => x(p) + "," + y(p)).join(" ")}
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.5"
+                      strokeLinejoin="round"
+                      strokeDasharray={s.key === "route" ? "6 4" : undefined}
+                      vectorEffect="non-scaling-stroke"
+                    />
+                  </svg>
+                ))}
+                {visible.map((s, i) => {
+                  const p = cursor === null ? s.data.at(-1) : selected[i];
+                  if (!p) return null;
+                  return (
+                    <i
+                      key={s.key}
+                      className={s.key === "route" ? "routeKey" : ""}
+                      style={{ left: x(p) + "%", top: y(p) + "%" }}
+                    />
+                  );
+                })}
+                <span
+                  className="axisPrice"
+                  style={{ top: y({ price: high }) + "%" }}
+                >
+                  ${high}
+                </span>
+                {high !== low && (
+                  <span className="axisPrice" style={{ top: "90%" }}>
+                    ${low}
+                  </span>
+                )}
+                {cursor !== null && (
+                  <span
+                    className="historyGuide"
+                    style={{ left: x(focus) + "%" }}
+                  />
+                )}
+                <div
+                  className="historySlider"
+                  role="slider"
+                  tabIndex={0}
+                  aria-valuemin={0}
+                  aria-valuemax={last}
+                  aria-valuenow={index}
+                  aria-label="Explore prices by date"
+                  aria-valuetext={description}
+                  aria-description="Use the arrow keys to move between prices. Press Escape to return to the latest prices."
+                  onKeyDown={onKey}
+                  onPointerMove={(e) => {
+                    if (!pinned || e.buttons) setCursor(nearest(e));
+                  }}
+                  onPointerDown={(e) => {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                  }}
+                  onPointerUp={(e) => {
+                    setCursor(nearest(e));
+                    setPinned(true);
+                  }}
+                  onPointerCancel={reset}
+                  onPointerLeave={(e) => {
+                    if (!pinned && e.pointerType === "mouse") reset();
+                  }}
+                />
+              </div>
+              <div className="graphTitle historyAxis">
+                <small>{axis.format(firstTime)}</small>
+                {endTime - firstTime > 2 * day && (
+                  <small>{axis.format((firstTime + endTime) / 2)}</small>
+                )}
+                <small>{axis.format(endTime)}</small>
+              </div>
+              <div
+                className="historyLegend"
+                role="group"
+                aria-label="Chart legend"
+              >
+                {visible.map((s) => (
+                  <span
+                    key={s.key}
+                    className={s.key === "route" ? "routeKey" : ""}
+                  >
+                    {s.name}
+                  </span>
+                ))}
+                {showTarget && (
+                  <span className="targetKey">Target ${target}</span>
+                )}
+              </div>
+            </>
+          )}
+          <small className="historyHint">
+            {route.length
+              ? "Your watch follows your filters. Google Flights route prices may include other options."
+              : tracked.length === 1
+                ? "Your next matching fare will start the chart."
+                : "Showing your watch only. Google Flights has no route history for these dates."}
+            {last > 0 && " Select a point to pin its price."}
+            {route.some((p) => p.estimated) &&
+              " Some older route dates are approximate."}
+          </small>
         </>
       )}
     </section>

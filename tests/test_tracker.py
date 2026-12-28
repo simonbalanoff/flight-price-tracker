@@ -152,6 +152,16 @@ class EmailUpdates(TestCase):
         self.check(100)
         self.assertEqual(self.messages.call_count,2)
 
+    def test_six_hour_schedule_skips_early_rechecks(self):
+        self.verify()
+        self.settings(hours=6)
+        self.check(210)
+        self.messages.assert_not_called()
+        with patch("time.time", return_value=time.time()+21601):
+            self.check(210)
+            self.check(210)
+        self.assertEqual(self.messages.call_count, 1)
+
     def test_schedule_overrides_and_cancellation(self):
         self.verify()
         self.settings(hours=24)

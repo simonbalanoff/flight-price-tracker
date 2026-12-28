@@ -20,7 +20,7 @@ const steps = [
   [
     Bell,
     "Choose your emails",
-    "In Watching, open Notifications for price drops, target alerts or scheduled updates. A target highlights deals without filtering out higher prices.",
+    "Set email defaults in Account under Notifications. Use the bell in Watching to customize or mute a trip. A target highlights deals without filtering out higher prices.",
   ],
 ];
 export default function SearchHelp({ guest, first, canReset }) {

@@ -4,6 +4,7 @@ from time import monotonic
 from collections import OrderedDict
 from threading import Lock
 import re
+import json
 
 from . import flights, watches, filters, cache
 from contextlib import closing
@@ -11,7 +12,7 @@ from contextlib import closing
 from types import SimpleNamespace
 
 import airportsdata
-from flask import Blueprint, request, current_app, g
+from flask import Blueprint, Response, request, current_app, g
 
 import track
 
@@ -22,9 +23,17 @@ api = Blueprint("api", __name__)
 airports = airportsdata.load("IATA")
 
 
+airport_json = json.dumps([[code, a["city"], a["name"], a["country"]]
+                           for code, a in airports.items()], separators=(",", ":")).encode()
+
+
 @api.get("/airports")
 def directory():
-    return [[code, a["city"], a["name"], a["country"]] for code, a in airports.items()]
+    response = Response(airport_json, mimetype="application/json")
+    response.cache_control.public = True
+    response.cache_control.max_age = 86400
+    response.add_etag()
+    return response.make_conditional(request)
 
 
 @api.post("/search")
@@ -146,7 +155,7 @@ def watch():
         if search or not args.back:
             return {"error": "Choose both flights."}, 400
         with cache_lock:
-            returns = return_sets.get((data["token"], data["flight"])) if isinstance(data["flight"], str) else None
+            returns = return_sets.get((g.uid, data["token"], data["flight"])) if isinstance(data["flight"], str) else None
         out = next((f for f in options if f["id"] == data["flight"]), None)
         inbound = next((f for f in returns or [] if f["id"] == data["returnId"]), None)
         if not out or not inbound:
@@ -230,11 +239,12 @@ def return_options():
     if not args.back or not item.get("segments"):
         return {"error": "Choose a round-trip outbound flight."}, 400
     try:
-        returns, _ = flights.fetch(track.make_query(args), args, outbound=item)
+        key = (g.uid, request.get_json()["token"], item["id"])
+        returns, _, _ = cache.lookup(key, track.make_query(args), args, outbound=item)
     except Exception:
         return {"error": "Couldn’t load return flights. Try again or continue on Google Flights."}, 502
     with cache_lock:
-        return_sets[request.get_json()["token"], item["id"]] = returns
+        return_sets[key] = returns
         if len(return_sets) > 64:
             return_sets.popitem(last=False)
     return {"returns": returns}, 200, {"Cache-Control": "no-store"}

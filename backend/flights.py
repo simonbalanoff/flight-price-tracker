@@ -9,8 +9,19 @@ from track import accepts_stops, make_query
 from datetime import date, datetime, timedelta, timezone
 from statistics import median
 
-from fast_flights.fetcher import fetch_flights_html
+from fast_flights.fetcher import URL
+from primp import Client
 from selectolax.lexbor import LexborHTMLParser
+
+
+def fetch_flights_html(query):
+    # Bound provider waits so a stalled lookup cannot block the watch scheduler.
+    client = Client(impersonate="chrome_145", impersonate_os="macos", referer=True,
+                    cookie_store=True, timeout=8, connect_timeout=5)
+    response = client.get(URL, params=query.params())
+    if response.status_code != 200:
+        raise RuntimeError(f"Flight provider returned HTTP {response.status_code}")
+    return response.text
 
 
 def clock(parts):
@@ -58,7 +69,8 @@ def insights(payload, args):
     dates = sorted(daily)
     prices = [daily[d] for d in dates]
     low = min(prices)
-    return dict(prices=prices, start=dates[0].isoformat(), end=dates[-1].isoformat(),
+    return dict(prices=prices, dates=[d.isoformat() for d in dates],
+                start=dates[0].isoformat(), end=dates[-1].isoformat(),
                 low=low, median=median(prices),
                 lead=(args.depart - dates[prices.index(low)]).days,
                 trend=median(prices[-7:])-median(prices[-14:-7]) if len(prices)>=14 else None)

@@ -330,3 +330,41 @@ main:has(> div:not([hidden]) > .profileWorkspace) {
     }
   }
 }
+
+.accountSections {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 16px;
+  background: var(--ui-soft);
+  border-radius: 11px;
+}
+.accountSections a {
+  flex: 1;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  padding: 6px 3px;
+  border-radius: 8px;
+  text-decoration: none;
+  color: var(--ui-muted);
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 38px;
+}
+.accountSections a[aria-current] {
+  background: var(--ui-card);
+  color: var(--ui-link);
+  box-shadow: 0 1px 4px #1428421c;
+}
+.accountSections a:hover {
+  color: var(--ui-link);
+}
+@media (max-width: 480px) {
+  .accountSections a {
+    font-size: 13px;
+  }
+  .accountSections svg {
+    display: none;
+  }
+}

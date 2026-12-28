@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useEffect } from "react";
 import { useAccount, send } from "./Account";
 
-import { CalendarClock, TrendingDown, Target } from "lucide-react";
+import { Bell, CalendarClock, TrendingDown, Target } from "lucide-react";
 const Notifications = createContext(null);
 export function NotificationProvider({ children }) {
   const { user } = useAccount();
@@ -46,9 +46,26 @@ export function useNotificationStatus(watch) {
   return "Off";
 }
 
+function describe(rule) {
+  const labels = [
+    { 6: "Every 6 hours", 24: "Daily", 168: "Weekly" }[rule.hours],
+    rule.percent === 0
+      ? "Any price drop"
+      : rule.percent
+        ? "Drops of " + rule.percent + "% or more"
+        : null,
+    rule.crossing && "Target reached",
+  ].filter(Boolean);
+  return labels.join(" · ") || "No default alerts selected.";
+}
+
+function muted(rule) {
+  return rule && !rule.hours && !rule.crossing && rule.percent == null;
+}
+
 export default function EmailSettings({ watch, refresh }) {
-  const { user } = useAccount();
   const { settings, setSettings, loadError, retry } = useContext(Notifications);
+  const [choice, setChoice] = useState(null);
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -76,17 +93,34 @@ export default function EmailSettings({ watch, refresh }) {
     ) : (
       <small role="status">Loading notifications…</small>
     );
-  const rule = watch?.mail || settings.defaults;
+  const mode =
+    choice ??
+    (!watch?.mail ? "defaults" : muted(watch.mail) ? "mute" : "custom");
+  const rule =
+    watch?.mail && !muted(watch.mail) ? watch.mail : settings.defaults;
   async function save(values) {
     const next = await send("alerts", { ...values, watch: watch?.id || 0 });
     setSettings(next);
-    await refresh();
+    await refresh?.();
+    setChoice(null);
     setNotice("Saved");
   }
   function submit(e) {
     e.preventDefault();
+    if (watch && mode === "defaults") return act(() => save({ inherit: true }));
+    if (watch && mode === "mute")
+      return act(() => save({ hours: 0, crossing: false, percent: null }));
     const data = new FormData(e.currentTarget);
     const percent = data.get("percent");
+    if (
+      watch &&
+      !Number(data.get("hours")) &&
+      !data.has("crossing") &&
+      percent === ""
+    ) {
+      setError("Choose an alert or select Mute this watch.");
+      return;
+    }
     act(() =>
       save({
         hours: Number(data.get("hours")),
@@ -97,23 +131,17 @@ export default function EmailSettings({ watch, refresh }) {
             : percent === ""
               ? null
               : Number(percent),
-        ...(!watch && { pause: data.has("pause") }),
+        ...(!watch && { pause: !data.has("enabled") }),
       }),
     );
   }
   return (
     <section className="emailPrefs">
-      <div className="mailRecipient">
-        <strong>{watch ? "This watch" : "Email notifications"}</strong>
-        <small>{user.email}</small>
-      </div>
-      <small className="mailScope">
-        {watch
-          ? watch.mail
-            ? "Custom settings for this watch."
-            : "Using your defaults. Save to customize this watch."
-          : "Applies to watches without custom settings."}
-      </small>
+      {!watch && (
+        <small className="mailScope">
+          Turning email off pauses alerts for every watch. Tracking continues.
+        </small>
+      )}
       {watch && settings.paused && <p>All notifications are paused.</p>}
       {!settings.available ? (
         <p>Email delivery is unavailable.</p>
@@ -163,61 +191,85 @@ export default function EmailSettings({ watch, refresh }) {
         )
       )}
       <form
-        onChange={() => setNotice("")}
+        onChange={() => {
+          setNotice("");
+          setError("");
+        }}
         onSubmit={submit}
         key={JSON.stringify([rule, watch?.mail, settings.paused])}
       >
         <fieldset disabled={busy}>
-          <label className="mailRow">
-            <CalendarClock size={17} />
-            Scheduled updates
-            <select name="hours" defaultValue={rule.hours}>
-              <option value="0">Off</option>
-              <option value="6">Every 6 hours</option>
-              <option value="24">Daily</option>
-              <option value="168">Weekly</option>
-            </select>
-          </label>
-          <DropRule percent={rule.percent} />
-          <label className="mailRow">
-            <Target size={17} />
-            {watch?.target
-              ? "At or below $" + watch.target
-              : watch
-                ? "Target reached (set a target first)"
-                : "Target reached"}
-            <input
-              role="switch"
-              type="checkbox"
-              name="crossing"
-              defaultChecked={rule.crossing}
-            />
-          </label>
-          {!watch && (
+          {watch ? (
+            <>
+              <label className="mailRow mailMode">
+                <Bell size={17} />
+                Notifications
+                <select
+                  value={mode}
+                  onChange={(e) => setChoice(e.target.value)}
+                >
+                  <option value="defaults">Use account defaults</option>
+                  <option value="custom">Custom notifications</option>
+                  <option value="mute">Mute this watch</option>
+                </select>
+              </label>
+              {mode === "defaults" && (
+                <small className="mailSummary">
+                  {describe(settings.defaults)}
+                </small>
+              )}
+              {mode === "mute" && (
+                <small className="mailSummary">
+                  Price tracking continues without emails.
+                </small>
+              )}
+            </>
+          ) : (
             <label className="mailRow">
-              Pause all notifications
+              <Bell size={17} />
+              Email notifications
               <input
                 role="switch"
                 type="checkbox"
-                name="pause"
-                defaultChecked={settings.paused}
+                name="enabled"
+                defaultChecked={!settings.paused}
               />
             </label>
+          )}
+          {(!watch || mode === "custom") && (
+            <>
+              <label className="mailRow">
+                <CalendarClock size={17} />
+                Scheduled updates
+                <select name="hours" defaultValue={rule.hours}>
+                  <option value="0">Off</option>
+                  <option value="6">Every 6 hours</option>
+                  <option value="24">Daily</option>
+                  <option value="168">Weekly</option>
+                </select>
+              </label>
+              <DropRule percent={rule.percent} />
+              <label className="mailRow">
+                <Target size={17} />
+                {watch?.target
+                  ? "At or below $" + watch.target
+                  : watch
+                    ? "Target reached (set a target first)"
+                    : "Target reached"}
+                <input
+                  role="switch"
+                  type="checkbox"
+                  name="crossing"
+                  defaultChecked={rule.crossing}
+                />
+              </label>
+            </>
           )}
         </fieldset>
         <div className="mailButtons">
           <button className="watchButton" disabled={busy}>
             {busy ? "Saving…" : "Save"}
           </button>
-          {watch?.mail && (
-            <button
-              disabled={busy}
-              type="button"
-              onClick={() => act(() => save({ inherit: true }))}
-            >
-              Reset to defaults
-            </button>
-          )}
           {notice && <small role="status">{notice}</small>}
         </div>
       </form>

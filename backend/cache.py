@@ -11,16 +11,17 @@ stripes = [Lock() for _ in range(32)]
 TTL = 300
 
 
-def lookup(key, query, args, refresh=False, preview=False):
+def lookup(key, query, args, refresh=False, preview=False, outbound=None):
+    started = monotonic()
     key = (key, bool(preview and args.airline and len(args.airline)>1))
     # Serialize identical requests without holding the shared lock during network I/O.
     with stripes[hash(key) % len(stripes)]:
         with guard:
             previous = entries.get(key)
-            if previous and not refresh and monotonic() - previous[0] < TTL:
+            if previous and (not refresh or previous[0] >= started) and monotonic() - previous[0] < TTL:
                 entries.move_to_end(key)
                 return previous[1], previous[2], int(monotonic() - previous[0])
-        fares, market = flights.fetch(query, args, recover=not preview)
+        fares, market = flights.fetch(query, args, outbound=outbound, recover=not preview)
         with guard:
             entries.pop(key, None)
             if fares:

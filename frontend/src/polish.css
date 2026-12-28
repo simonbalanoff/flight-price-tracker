@@ -65,7 +65,6 @@ summary {
 }
 .searchHeading button,
 .searchHeading a,
-.profileWorkspace .notificationLink,
 .inlineError button,
 .clearMatches {
   color: var(--ui-link);
@@ -76,7 +75,6 @@ summary {
   min-height: 36px;
 }
 .searchHeading button:hover,
-.profileWorkspace .notificationLink:hover,
 .inlineError button:hover,
 .clearMatches:hover {
   background: var(--ui-soft);
@@ -118,27 +116,81 @@ summary {
 .inlineError {
   color: var(--ui-error);
 }
-.recent .card {
-  flex: 0 0 min(244px, 80vw);
-  align-content: start;
+.recent {
+  margin-bottom: 16px;
+}
+.recentHeading, .recentHeading h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  margin: 0;
+  font-size: 15px;
+  color: var(--ui-text);
+}
+.recent button {
+  min-height: 36px;
+  padding: 0 3px;
+  font-size: 13px;
+  gap: 4px;
+  color: var(--ui-link);
+}
+.recent button[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+#recent-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 8px;
+}
+#recent-list:not(.expanded) a:nth-child(n+4) {
+  display: none;
+}
+#recent-list a {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-content: center;
+  gap: 4px 8px;
+  min-height: 48px;
+  width: auto;
+  margin: 0;
+  padding: 9px 12px;
+  background: var(--ui-card);
+  border: 1px solid var(--ui-edge);
+  border-radius: 10px;
+  color: var(--ui-link);
+  text-decoration: none;
+}
+#recent-list small {
+  font-size: 12px;
+  color: var(--ui-muted);
   overflow-wrap: anywhere;
 }
-.recent > div:not(.fresh) {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  padding-bottom: 6px;
+#recent-list small + small {
+  flex-basis: 100%;
 }
-.recent .card:hover {
+#recent-list a:hover {
   border-color: var(--ui-link);
 }
-.recent .card small {
-  font-size: 12px;
+.recent :is(a, button):focus-visible {
+  outline: 2px solid var(--ui-link);
+  outline-offset: 2px;
 }
-.recent .fresh button {
-  font-size: 12px;
+.recent .clearRecent {
+  margin-left: auto;
+  color: var(--ui-muted);
 }
-.recent .fresh b {
-  font-size: 14px;
+@media (max-width: 800px) {
+  #recent-list:not(.expanded) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #recent-list:not(.expanded) a:nth-child(n+3) {
+    display: none;
+  }
+  #recent-list a {
+    padding: 8px 10px;
+  }
 }
 #root .watchSetup .choices button[aria-pressed="false"] {
   background: var(--ui-card);
@@ -208,12 +260,6 @@ summary {
 }
 .dashboard .emailPrefs input[role="switch"]:checked {
   background: #1766dc;
-}
-.profileWorkspace .notificationLink {
-  justify-content: center;
-  font-weight: 550;
-  border-radius: 9px;
-  margin-top: 6px;
 }
 .profileWorkspace .profileGrid h2 {
   font-size: 16px;
@@ -336,9 +382,6 @@ summary {
   #root .exploreTools .fareGrid a b {
     font-size: 11px;
   }
-  .recent .card {
-    flex-basis: min(190px, 70vw);
-  }
   .watchSetup .dialogTitle h2 {
     font-size: 19px;
   }
@@ -407,12 +450,6 @@ summary {
 }
 .firstSearch button:hover {
   background: var(--ui-soft);
-}
-#root .profileWorkspace .notificationLink {
-  display: flex;
-  justify-content: center;
-  border: 1px solid var(--ui-edge);
-  min-height: 40px;
 }
 #root .watchSetup .best {
   color: var(--ui-text);

@@ -118,8 +118,16 @@ def settings():
                     db.rollback()
                     return {"error":"Invalid pause setting."},400
                 db.execute("UPDATE users SET paused=? WHERE id=?",(data["pause"],g.uid))
-            db.execute("""DELETE FROM mail_queue WHERE watch IN
-                       (SELECT id FROM watches WHERE owner=? AND (?=0 OR id=?))""",(g.uid,key,key))
+            # Custom watches keep their queued mail when only defaults change.
+            if key:
+                db.execute("DELETE FROM mail_queue WHERE watch=?", (key,))
+            elif data.get("pause"):
+                db.execute("DELETE FROM mail_queue WHERE watch IN (SELECT id FROM watches WHERE owner=?)",
+                           (g.uid,))
+            else:
+                db.execute("""DELETE FROM mail_queue WHERE watch IN (
+                              SELECT id FROM watches WHERE owner=?
+                              EXCEPT SELECT watch FROM mail_rules WHERE owner=?)""", (g.uid,g.uid))
         user = db.execute("SELECT * FROM users WHERE id=?", (g.uid,)).fetchone()
         return dict(available=bool(config()), verified=bool(user["verified"]), paused=bool(user["paused"]),
                     defaults=rule(db,g.uid) or DEFAULT)
@@ -172,7 +180,7 @@ def enqueue(db, row, item, now):
     delta=previous-price
     crossing=prefs["crossing"] and target and price<=target<previous
     dropped=percent is not None and delta>0 and delta*100>=previous*percent
-    due = prefs["hours"] == 6 or (prefs["hours"] and
+    due = (prefs["hours"] and
           now >= max(row["last_summary"], prefs["changed"])+prefs["hours"]*3600)
     if not (crossing or dropped or due) or not config():
         return

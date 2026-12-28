@@ -6,7 +6,7 @@ import time
 from contextlib import closing
 
 import click
-from flask import Blueprint, g, jsonify, request
+from flask import Blueprint, current_app, g, jsonify, request
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from . import watches
@@ -82,7 +82,7 @@ def sign_in(db, uid):
     db.execute("INSERT INTO sessions VALUES (?,?,?)", (digest(token), uid, time.time()+LIFETIME))
     response = jsonify(ok=True)
     response.set_cookie(COOKIE, token, max_age=LIFETIME, httponly=True,
-                        secure=request.is_secure, samesite="Lax")
+                        secure=request.is_secure or current_app.config["TRACKER_URL"].startswith("https://"), samesite="Lax")
     return response
 
 
@@ -175,7 +175,14 @@ def password():
     if not isinstance(current, str) or not check_password_hash(g.user["password"], current):
         return {"error": "Check your current password."}, 400
     with closing(watches.connect()) as db, db:
-        db.execute("UPDATE users SET password=? WHERE id=?", (generate_password_hash(data["password"]), g.uid))
+        hashed = generate_password_hash(data["password"])
+        token = digest(request.cookies.get(COOKIE, ""))
+        updated = db.execute("""UPDATE users SET password=? WHERE id=? AND password=?
+                              AND EXISTS (SELECT 1 FROM sessions
+                                          WHERE token=? AND user=? AND expires>?)""",
+                             (hashed, g.uid, g.user["password"], token, g.uid, time.time()))
+        if not updated.rowcount:
+            return {"error": "Please sign in again."}, 401
         db.execute("DELETE FROM sessions WHERE user=?", (g.uid,))
         db.execute("DELETE FROM account_links WHERE email=?", (g.user["email"],))
         return sign_in(db, g.uid)

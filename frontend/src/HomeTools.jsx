@@ -1,7 +1,7 @@
 import Choice from "./Choice";
 import { useLayoutEffect, useState, useEffect } from "react";
 import { useAccount, send } from "./Account";
-import { Moon, Sun, Users } from "lucide-react";
+import { History, ChevronDown, Moon, Sun, Users } from "lucide-react";
 
 export function Travelers({ trip }) {
   const [adults, setAdults] = useState(
@@ -132,7 +132,17 @@ function recentSummary(url) {
     .filter(Boolean)
     .join(" · ");
 }
+const shortDate = new Intl.DateTimeFormat("en-US", {
+  month: "short", day: "numeric",
+});
+function recentDates(dates) {
+  const [start, end] = dates.split(" – ").map(d => new Date(d + "T00:00:00"));
+  if (!end) return shortDate.format(start);
+  return shortDate.formatRange(start, end);
+}
+
 export function Recent() {
+  const [expanded, setExpanded] = useState(false);
   const [error, setError] = useState("");
   const [rows, setRows] = useState([]);
   useEffect(() => {
@@ -145,10 +155,39 @@ export function Recent() {
   const now = new Date();
   now.setHours(0, 0, 0, 0);
   return (
-    <section className="recent">
-      <div className="fresh">
-        <b>Recent searches</b>
+    <section className="recent" aria-labelledby="recent-title">
+      <div className="recentHeading">
+        <h2 id="recent-title"><History size={16} aria-hidden="true" />Recent searches</h2>
         <button
+          aria-expanded={expanded}
+          aria-controls="recent-list"
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded ? "Show less" : rows.length > 2 ? `View all (${rows.length})` : "Details"}
+          <ChevronDown size={15} aria-hidden="true" />
+        </button>
+      </div>
+      <div id="recent-list" className={expanded ? "expanded" : ""}>
+        {rows.map((r) => {
+          const expired = new Date(r.depart + "T00:00:00") < now;
+          const summary = recentSummary(r.url);
+          return (
+            <a
+              key={r.url}
+              href={expired ? r.url.replace("/results?", "/?") : r.url}
+              aria-label={`${r.label}, ${r.dates}, ${summary}${expired ? ", choose new dates" : ""}`}
+              title={summary}
+            >
+              <b>{r.label}</b>
+              <small>{expired ? "Choose new dates" : recentDates(r.dates)}</small>
+              {expanded && <small>{summary}</small>}
+            </a>
+          );
+        })}
+      </div>
+      {expanded && (
+        <button
+          className="clearRecent"
           onClick={async () => {
             try {
               const res = await fetch("/api/recent", { method: "DELETE" });
@@ -161,29 +200,8 @@ export function Recent() {
         >
           Clear recent searches
         </button>
-      </div>
-      <div>
-        {error && <small role="alert">{error}</small>}
-        {rows.map((r) => (
-          <a
-            className="card"
-            key={r.url}
-            href={
-              new Date(r.depart + "T00:00:00") < now
-                ? r.url.replace("/results?", "/?")
-                : r.url
-            }
-          >
-            <b>{r.label}</b>
-            <small>{r.dates}</small>
-            <small>
-              {new Date(r.depart + "T00:00:00") < now
-                ? "Choose new dates"
-                : recentSummary(r.url)}
-            </small>
-          </a>
-        ))}
-      </div>
+      )}
+      {error && <small role="alert">{error}</small>}
     </section>
   );
 }

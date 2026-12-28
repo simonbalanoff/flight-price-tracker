@@ -16,7 +16,8 @@ import {
   AlertCircle,
   Archive,
 } from "lucide-react";
-import { Chart, Flight, Timing } from "./Flights";
+import { BookingWindow } from "./Trends";
+import { Chart, Flight } from "./Flights";
 import WatchHistory, {
   checkedAt,
   departureLabel,
@@ -340,22 +341,17 @@ function WatchCard({ w, refresh, airports, cities, report }) {
             {notes.length > 1 && (
               <p className="watchNotes">{notes.slice(1).join(" · ")}</p>
             )}
-            {(w.market || (!archived && t.back)) && (
-              <details>
-                <summary>Route trends and booking timing</summary>
-                <Timing
-                  result={{
-                    ...t,
-                    market: w.market,
-                    us:
-                      airports.find((a) => a.code === t.origin)?.country ===
-                      "US",
-                    domestic:
-                      airports.find((a) => a.code === t.destination)
-                        ?.country === "US",
-                  }}
-                />
-              </details>
+            {!archived && t.back && (
+              <BookingWindow
+                result={{
+                  ...t,
+                  us:
+                    airports.find((a) => a.code === t.origin)?.country === "US",
+                  domestic:
+                    airports.find((a) => a.code === t.destination)?.country ===
+                    "US",
+                }}
+              />
             )}
             <button
               className="deleteWatch"
@@ -376,9 +372,6 @@ export default function Dashboard({ rows, refresh, airports }) {
   const [focus, setFocus] = useState("Active");
   const [sort, setSort] = useState("Departure");
   const [query, setQuery] = useState("");
-  const [settings, setSettings] = useState(
-    location.hash === "#watching/notifications",
-  );
   const cities = useMemo(
     () => new Map(airports.map((a) => [a.code, a.city])),
     [airports],
@@ -414,17 +407,7 @@ export default function Dashboard({ rows, refresh, airports }) {
           <h1>Watching</h1>
           <small>Checks every 6 hours while the server runs</small>
         </div>
-        <button aria-expanded={settings} onClick={() => setSettings(!settings)}>
-          <Bell size={16} />
-          Notifications
-          <ChevronDown size={14} />
-        </button>
       </div>
-      {settings && (
-        <div className="card alertSettings">
-          <EmailSettings refresh={refresh} />
-        </div>
-      )}
       {message && (
         <div className="dashboardMessage" role="status">
           {message}
@@ -444,8 +427,7 @@ export default function Dashboard({ rows, refresh, airports }) {
           <h2>Track your first trip</h2>
           <p>
             Search for a flight, then choose <b>Watch search</b> to track the
-            lowest matching price. Set up email alerts under{" "}
-            <b>Notifications</b>.
+            lowest matching price. Manage email notifications in your account.
           </p>
           <a href="/">Find flights →</a>
         </div>

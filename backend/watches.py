@@ -196,8 +196,11 @@ def run():
     while True:
         try:
             check_due()
+        except Exception:
+            logging.exception("Unable to update watches")
+        try:
             with closing(connect()) as db:
                 alerts.flush(db)
         except Exception:
-            logging.exception("Unable to update watches")
+            logging.exception("Unable to process email notifications")
         time.sleep(60)

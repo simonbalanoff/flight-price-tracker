@@ -1,7 +1,9 @@
 import { navigate } from "./navigation";
+import EmailSettings from "./EmailSettings";
 import Airport from "./Airport";
 import { createContext, useContext, useRef, useState, useEffect } from "react";
 import {
+  Bell,
   KeyRound,
   SlidersHorizontal,
   UserRound,
@@ -401,6 +403,8 @@ function AccountPanel({
       </button>
     </form>
   );
+  const notifications =
+    new URLSearchParams(location.search).get("section") === "notifications";
   const alert = error && <p role="alert">{error}</p>;
   if (user)
     return (
@@ -426,15 +430,36 @@ function AccountPanel({
         </div>
         <div className="profileGrid">
           <section className="card">
-            <h2>
-              {mode === "settings" ? (
-                <SlidersHorizontal size={18} />
-              ) : (
+            {mode === "settings" ? (
+              <nav className="accountSections" aria-label="Account preferences">
+                <a
+                  href="/profile"
+                  aria-current={!notifications ? "page" : undefined}
+                >
+                  <SlidersHorizontal size={16} />
+                  Search defaults
+                </a>
+                <a
+                  href="/profile?section=notifications"
+                  aria-current={notifications ? "page" : undefined}
+                >
+                  <Bell size={16} />
+                  Notifications
+                </a>
+              </nav>
+            ) : (
+              <h2>
                 <KeyRound size={18} />
-              )}
-              {mode === "settings" ? "Search defaults" : title}
-            </h2>
-            {form}
+                {title}
+              </h2>
+            )}
+            {mode === "settings" && notifications ? (
+              <div className="dashboard accountMail">
+                <EmailSettings />
+              </div>
+            ) : (
+              form
+            )}
             {alert}
           </section>
           <aside>
@@ -453,9 +478,6 @@ function AccountPanel({
                   ? "Change password"
                   : "Back to preferences"}
               </button>
-              <a className="notificationLink" href="/#watching/notifications">
-                Email notifications
-              </a>
             </section>
             {user.owner && (
               <section className="card">

@@ -31,6 +31,10 @@ async function get(path) {
   return response.json();
 }
 
+if (location.hash === "#watching/notifications") {
+  history.replaceState(null, "", "/profile?section=notifications");
+}
+
 function Router() {
   const { user } = useAccount();
   const [airportError, setAirportError] = useState(false);
@@ -83,8 +87,7 @@ function Router() {
     </NotificationProvider>
   );
 }
-const onWatchPage = () =>
-  ["#watching", "#watching/notifications"].includes(location.hash);
+const onWatchPage = () => location.hash === "#watching";
 
 function App({ airports, airportError, rows, refresh }) {
   const [{ params, profilePage, resultsPage, parseDay, trip }] = useState(
@@ -325,8 +328,8 @@ function App({ airports, airportError, rows, refresh }) {
                 first={!params.has("origin") && (!user || rows?.length === 0)}
                 canReset={params.has("origin")}
               />
+              {user && <Recent key={user.id} />}
               <SearchForm trip={defaults} {...{ airports, airportError }} />
-              {user && <Recent />}
             </>
           )}
           {resultsPage && (
