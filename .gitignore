@@ -4,4 +4,10 @@ fares.sqlite3*
 node_modules/
 dist/
 
-/mail.toml
+# Local credentials and machine-specific files
+.env
+.env.*
+mail.toml*
+*.pem
+*.key
+.DS_Store
