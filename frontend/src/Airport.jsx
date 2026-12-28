@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { MapPin } from "lucide-react";
 
+function flag(country) {
+ return /^[A-Z]{2}$/.test(country) ? String.fromCodePoint(...[...country].map(c=>127397+c.charCodeAt(0))) : "";
+}
+
 const normalize = (text) =>
   text
     .normalize("NFD")
@@ -54,6 +58,7 @@ export default function Airport({
   const id = label.replaceAll(" ", "-");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  const selected=!open && value.length===3 && airports.find(a=>a.code===value.toUpperCase());
   const options = open ? suggestions(airports, value) : [];
   function select(a) {
     onChange(a.code + " · " + (a.city || a.name));
@@ -91,9 +96,9 @@ export default function Airport({
             options[active] ? options[active].code + id : undefined
           }
           required={required}
-          value={value}
+          value={selected?.city?selected.code+" · "+selected.city:value}
           onBlur={() => setOpen(false)}
-          onFocus={(e) => e.target.select()}
+          onFocus={(e) => {setOpen(true); e.target.select()}}
           onChange={(e) => {
             onChange(e.target.value);
             setOpen(true);
@@ -114,7 +119,7 @@ export default function Airport({
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => select(a)}
             >
-              <b>{a.code}</b> {a.city}, {a.country}
+              <span aria-hidden="true">{flag(a.country)}</span> <b>{a.code}</b> {a.city}, {a.country}
               <small>{a.name}</small>
             </button>
           ))}

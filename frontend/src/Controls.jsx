@@ -105,7 +105,7 @@ export function FlightInfo({ flight: f }) {
         {f.duration != null && <span>{duration(f.duration)}</span>}
       </div>
       <small>
-        <b className="carrier">{f.airline}</b> · {f.numbers.join(" / ")} ·{" "}
+        {f.code && <span className="carrierCode" style={{backgroundColor:accent(f.code)}}>{f.code}</span>} <b className="carrier">{f.airline}</b> · {f.numbers.join(" / ")} ·{" "}
         {f.via.length
           ? "Via " +
             f.via
@@ -206,6 +206,7 @@ function Length({ label, value, onChange }) {
 }
 
 export default function Controls({ list, target, compact = false }) {
+  const [expanded,expand]=useState(false);
   const [panel, setPanel] = useState("");
   const {
     fares,
@@ -250,7 +251,12 @@ export default function Controls({ list, target, compact = false }) {
         }
       }}
     >
-      <div className="toolBar">
+{!compact&&<><div className="quickSort">
+{[["price","Cheapest"],["duration","Fastest"],["best","Best"]].map(([key,label])=><button type="button" key={key} aria-pressed={sort===key&&!desc} onClick={()=>change({sort:key,desc:false})}>{label}</button>)}
+<button type="button" className="moreFilters" aria-expanded={expanded} onClick={()=>{expand(!expanded);setPanel("")}}>Filters{active?" •":""}<ChevronDown size={13}/></button>
+</div>
+{sort==="best"&&<small className="rankNote">Best ranks fares by price plus $20 per travel hour and $25 per stop. Prices shown are unchanged.</small>}</>}
+      <div className={"toolBar"+(!compact&&!expanded?" collapsibleTools":"")}>
         <div className="toolButtons">
           {["Airlines", ...Object.keys(groups)].map((name) => {
             const labels =

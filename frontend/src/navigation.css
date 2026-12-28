@@ -1,0 +1,167 @@
+.appHeader {
+  --nav-bg: #fff;
+  --nav-line: #dfe6ef;
+  --nav-muted: #51647d;
+  --nav-accent: #155ecb;
+  --nav-hover: #edf4ff;
+  background: var(--nav-bg);
+  border-bottom: 1px solid var(--nav-line);
+}
+[data-theme="dark"] .appHeader {
+  --nav-bg: #192538;
+  --nav-line: #304057;
+  --nav-muted: #bdcce1;
+  --nav-accent: #94c2ff;
+  --nav-hover: #273c59;
+}
+.appHeader nav {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  max-width: 940px;
+  padding: 0 22px;
+  height: 56px;
+  margin: auto;
+}
+.appHeader .brand {
+  justify-self: start;
+  min-height: 44px;
+  gap: 7px;
+  color: inherit;
+  font-size: 16px;
+  letter-spacing: -0.45px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.brand svg {
+  color: var(--nav-accent);
+}
+.navLinks,
+.navTools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.navTools {
+  justify-self: end;
+}
+.appHeader button {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--nav-muted);
+  gap: 6px;
+  white-space: nowrap;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 10px;
+}
+.navLinks button {
+  position: relative;
+  height: 56px;
+}
+.navLinks button::after {
+  content: "";
+  position: absolute;
+  inset: auto 9px -1px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--nav-accent);
+  transform: scaleX(0);
+}
+.navLinks button[aria-current]::after {
+  transform: scaleX(1);
+}
+.appHeader button:hover,
+.navLinks button[aria-current] {
+  color: var(--nav-accent);
+}
+.appHeader :is(a, button):focus-visible {
+  outline: 2px solid var(--nav-accent);
+  outline-offset: -3px;
+}
+.navTools button {
+  padding: 0 6px;
+}
+.navTools button:hover {
+  background: var(--nav-hover);
+}
+.accountButton span {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #195dc4;
+  color: white;
+  width: 30px;
+  height: 30px;
+}
+.accountButton[aria-current] span {
+  box-shadow:
+    0 0 0 2px var(--nav-bg),
+    0 0 0 4px var(--nav-accent);
+}
+.watchCount {
+  background: var(--nav-hover);
+  color: var(--nav-accent);
+  min-width: 20px;
+  font-size: 12px;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  padding: 0 5px;
+  border-radius: 12px;
+}
+[aria-current] .watchCount {
+  background: var(--nav-accent);
+  color: var(--nav-bg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .appHeader button,
+  .appHeader span {
+    transition:
+      color 0.16s,
+      background-color 0.16s,
+      box-shadow 0.16s;
+  }
+  .navLinks button::after {
+    transition: transform 0.18s ease-out;
+  }
+}
+@media (max-width: 640px) {
+  .appHeader nav {
+    grid-template-columns: auto 1fr auto;
+    padding: 0 10px;
+  }
+  .appHeader .brand {
+    width: 44px;
+    justify-content: center;
+  }
+  .brand span,
+  .accountButton svg {
+    display: none;
+  }
+  .navLinks {
+    justify-self: center;
+  }
+  .navLinks,
+  .navTools {
+    gap: 0;
+  }
+  .navLinks button {
+    padding: 0 8px;
+  }
+}
+@media (max-width: 440px) {
+  .navLinks svg {
+    display: none;
+  }
+  .appHeader button {
+    font-size: 13px;
+    padding: 0 5px;
+    gap: 4px;
+  }
+  .appHeader nav {
+    padding: 0 4px;
+  }
+  .navLinks button::after {
+    inset-inline: 5px;
+  }
+}

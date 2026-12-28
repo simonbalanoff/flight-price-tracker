@@ -1,6 +1,7 @@
-import { useState, useEffect } from "react";
+import Choice from "./Choice";
+import { useLayoutEffect, useState, useEffect } from "react";
 import { useAccount, send } from "./Account";
-import { Moon, Sun } from "lucide-react";
+import { Moon, Sun, Users } from "lucide-react";
 
 export function Travelers({ trip }) {
   const [adults, setAdults] = useState(
@@ -15,7 +16,9 @@ export function Travelers({ trip }) {
       ? trip.children
       : 0,
   );
-  return (
+  const [cabin,setCabin]=useState(trip.cabin);
+  const total=adults+children;
+  return (<Choice icon={Users} label={total+(total===1?" traveler":" travelers")+" · "+cabin.replace("-"," ")}>
     <div className="travelers">
       <label>
         Adults
@@ -47,7 +50,7 @@ export function Travelers({ trip }) {
       </label>
       <label>
         Cabin
-        <select name="cabin" defaultValue={trip.cabin}>
+        <select name="cabin" value={cabin} onChange={e=>setCabin(e.target.value)}>
           {["economy", "premium-economy", "business", "first"].map((c) => (
             <option key={c} value={c}>
               {c[0].toUpperCase() + c.slice(1).replace("-", " ")}
@@ -55,18 +58,20 @@ export function Travelers({ trip }) {
           ))}
         </select>
       </label>
-    </div>
+    </div></Choice>
   );
 }
 export function Theme() {
-  const { user } = useAccount();
-  const [theme, setTheme] = useState(
-    user?.theme || localStorage.getItem("guest-theme") || "system",
+  const { user, updateUser } = useAccount();
+  const [guestTheme, setTheme] = useState(
+    () => localStorage.getItem("guest-theme") || "system",
   );
+  const theme = user?.theme || guestTheme;
   const dark =
     theme === "dark" ||
     (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
-  useEffect(() => {
+  useLayoutEffect(() => {
+    localStorage.setItem("last-theme", theme);
     document.documentElement.dataset.theme = dark ? "dark" : "light";
     document.documentElement.dataset.preference = theme;
   }, [theme, dark]);
@@ -83,7 +88,8 @@ export function Theme() {
             return;
           }
         } else localStorage.setItem("guest-theme", next);
-        setTheme(next);
+        if (user) updateUser({ theme: next });
+        else setTheme(next);
       }}
     >
       {dark ? <Sun size={16} /> : <Moon size={16} />}

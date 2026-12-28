@@ -2,45 +2,7 @@ import { useState } from "react";
 
 import { CalendarDays } from "lucide-react";
 import { matches } from "./filters";
-import { advice, flags, queryFields, shift, movement } from "./insights";
-
-export function Preferences({ trip }) {
-  return (
-    <details className="prefs">
-      <summary>Fare preferences & airlines</summary>
-      <div>
-        {Object.entries(flags).map(([key, label]) => (
-          <label key={key}>
-            <input
-              type="checkbox"
-              name={key}
-              value="1"
-              defaultChecked={trip[key]}
-            />{" "}
-            {label}
-          </label>
-        ))}
-      </div>
-      <small>
-        Bag fees are estimates. Confirm seat selection and refund rules before
-        booking.
-      </small>
-      <label>
-        Airline codes (optional)
-        <input
-          name="codes"
-          defaultValue={trip.airlines.join(", ")}
-          placeholder="All airlines · e.g. UA, AA, DL, WN"
-          pattern="[A-Za-z0-9]{2}([, ]+[A-Za-z0-9]{2})*"
-          title="Use two-character airline codes separated by commas or spaces"
-        />
-      </label>
-      <small>
-        Try a specific airline if it’s missing from the broad search.
-      </small>
-    </details>
-  );
-}
+import { advice, queryFields, shift, movement } from "./insights";
 
 export function Advice({ price, target, depart, history }) {
   const message = advice(price, target, depart, history);

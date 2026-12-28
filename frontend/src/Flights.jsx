@@ -6,7 +6,7 @@ import { filterLabels } from "./filters";
 import ReturnPicker from "./ReturnPicker";
 import { useState } from "react";
 import { ResultTabs, RouteHistory, BookingWindow } from "./Trends";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Pencil } from "lucide-react";
 
 import { SearchActions, sameSearch, stopSummary } from "./WatchSearch";
 
@@ -105,12 +105,13 @@ export function Flight({ item: f, target, trip, list, watch, rows, refresh }) {
             {trip.back && !f.returnFlight ? "From " : ""}${f.price}
           </strong>
         )}
-        {target >= f.price && <small>Target met</small>}
+        {target >= f.price && <small className="goalTag">{trip.back&&!f.returnFlight?"From fare meets target":"Target met"}</small>}
       </div>
     </div>
   );
 }
-export function Results({ result: r, refresh, rows }) {
+export function Results({ result: r, refresh, rows, editor }) {
+  const [editing,setEditing]=useState(false);
   const list = useList(r.fares || []);
   const { names: selected, filters, visible: options } = list;
   const cheapest = list.filtered[0];
@@ -162,9 +163,9 @@ export function Results({ result: r, refresh, rows }) {
     <section>
       <div className="resultsHeading">
         <div>
-          <h1 className="routeTitle">
+          <h1 className="routeTitle"><button type="button" className="editRoute" aria-label={"Edit search from "+r.origin+" to "+r.destination} aria-expanded={editing} onClick={()=>setEditing(!editing)}>
             {r.origin} {r.back ? "↔" : "→"} {r.destination}
-          </h1>
+          <Pencil size={16}/></button></h1>
           <div className="caption">
             {r.dateLabel} · {stopSummary(r)}
             {preferences(r) && " · " + preferences(r)}
@@ -179,6 +180,7 @@ export function Results({ result: r, refresh, rows }) {
           onSelect={select}
         />
       </div>
+      {editing && <div className="editTrip"><button type="button" onClick={()=>setEditing(false)}>Cancel edits</button>{editor}</div>}
       {!rows && <small>Watchlist unavailable. Refresh to try again.</small>}
       <ResultTabs active={tab} onChange={changeTab} count={options.length} />
       <div
@@ -199,7 +201,7 @@ export function Results({ result: r, refresh, rows }) {
         ) : (
           <div className="card flightList">
             {options.map((f) => (
-              <div className="option" key={f.id}>
+              <div className={"option"+(target>=f.price?" meetsGoal":"")} key={f.id}>
                 <Pick flight={f} list={list} />
                 <Flight
                   rows={rows}

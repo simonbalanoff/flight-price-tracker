@@ -1,6 +1,9 @@
+import { navigate } from "./navigation";
 import Airport from "./Airport";
 import { createContext, useContext, useRef, useState, useEffect } from "react";
 import {
+  KeyRound,
+  SlidersHorizontal,
   UserRound,
   LogOut,
   X,
@@ -78,14 +81,24 @@ function Session({ children }) {
   const { user, setup } = session;
   function open() {
     if (user) {
-      location.assign("/profile");
+      navigate("/profile");
       return;
     }
     setMode(setup ? "register" : "login");
     dialog.current.showModal();
   }
   return (
-    <Account.Provider value={{ user, open }}>
+    <Account.Provider
+      value={{
+        user,
+        open,
+        updateUser: (fields) =>
+          setSession((prev) => ({
+            ...prev,
+            user: { ...prev.user, ...fields },
+          })),
+      }}
+    >
       {children}
       <dialog
         className="account access"
@@ -116,11 +129,12 @@ function Session({ children }) {
     </Account.Provider>
   );
 }
-export function AccountButton() {
+export function AccountButton({ active }) {
   const { user, open } = useAccount();
   return (
     <button
       className="accountButton"
+      aria-current={active && user ? "page" : undefined}
       onClick={open}
       aria-label={user ? "Account settings" : "Sign in"}
       title={user?.email || "Sign in"}
@@ -139,10 +153,6 @@ export function AccountButton() {
 export function Profile({ airports }) {
   const { user, open } = useAccount();
   const [mode, setMode] = useState("settings");
-  const [saved] = useState(() => sessionStorage.getItem("profileSaved"));
-  useEffect(() => {
-    sessionStorage.removeItem("profileSaved");
-  }, []);
   if (!user)
     return (
       <section className="card emptyState">
@@ -151,12 +161,8 @@ export function Profile({ airports }) {
       </section>
     );
   return (
-    <section className="profilePage">
-      <a href="/">← Back to search</a>
-      {saved && <p role="status">Preferences saved.</p>}
-      <div className="card account">
-        <AccountPanel key={mode} {...{ user, mode, setMode, airports }} />
-      </div>
+    <section className="profileWorkspace account">
+      <AccountPanel key={mode} {...{ user, mode, setMode, airports }} />
     </section>
   );
 }
@@ -233,6 +239,8 @@ function AccountPanel({
   email,
   setEmail,
 }) {
+  const { updateUser } = useAccount();
+  const [saved, setSaved] = useState(false);
   const [airport, setAirport] = useState(user?.origin || "");
 
   const [busy, setBusy] = useState(false);
@@ -266,8 +274,8 @@ function AccountPanel({
         fields.maxStops =
           fields.maxStops === "" ? null : Number(fields.maxStops);
         await send("preferences", fields, "PATCH");
-        sessionStorage.setItem("profileSaved", "1");
-        location.reload();
+        updateUser(fields);
+        setSaved(true);
         return;
       } else await send(mode, fields);
       finish();
@@ -279,29 +287,20 @@ function AccountPanel({
     settings: "Your profile",
     password: "Change password",
   }[mode];
-  return (
-    <>
-      <div className="dialogTitle">
-        {user ? <h1>{title}</h1> : <h2 id="account-title">{title}</h2>}
-      </div>
-      <small>
-        {user?.email ||
-          (setup
-            ? "Use the local owner code to claim the existing watches and price history."
-            : "Access your saved flights and email preferences.")}
-      </small>
-      <form onSubmit={submit}>
-        {mode === "settings" ? (
-          <>
-            <Airport
-              label="Home airport"
-              value={airport}
-              onChange={setAirport}
-              airports={airports}
-              required={false}
-            />
+  const form = (
+    <form onSubmit={submit} onChange={() => setSaved(false)}>
+      {mode === "settings" ? (
+        <>
+          <Airport
+            label="Home airport"
+            value={airport}
+            onChange={setAirport}
+            airports={airports}
+            required={false}
+          />
+          <div className="defaultPair">
             <label>
-              Default max stops
+              Max stops
               <select name="maxStops" defaultValue={user.maxStops ?? ""}>
                 <option value="">Any</option>
                 <option value="0">Nonstop</option>
@@ -311,7 +310,7 @@ function AccountPanel({
               </select>
             </label>
             <label>
-              Default cabin
+              Cabin
               <select name="cabin" defaultValue={user.cabin}>
                 <option value="economy">Economy</option>
                 <option value="premium-economy">Premium economy</option>
@@ -319,119 +318,168 @@ function AccountPanel({
                 <option value="first">First</option>
               </select>
             </label>
-            <label>
-              Appearance
-              <select
-                name="theme"
-                defaultValue={
-                  document.documentElement.dataset.preference || user.theme
-                }
-              >
-                <option value="system">System</option>
-                <option value="light">Light</option>
-                <option value="dark">Dark</option>
-              </select>
-            </label>
-          </>
-        ) : (
-          <>
-            {register && (
-              <>
-                <label>
-                  {setup ? "Owner code" : "Invitation code"}
-                  <input
-                    name="code"
-                    required
-                    autoComplete="off"
-                    spellCheck="false"
-                  />
-                </label>
-                {setup && (
-                  <small>
-                    Run this in the project folder for a 30-minute code.
-                    <code>.venv/bin/python -m flask --app app owner-code</code>
-                  </small>
-                )}
-              </>
-            )}
-            {user ? (
-              <PasswordField name="current" label="Current password" current />
-            ) : (
+          </div>
+          <label>
+            Appearance
+            <select key={user.theme} name="theme" defaultValue={user.theme}>
+              <option value="system">System</option>
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+            </select>
+          </label>
+        </>
+      ) : (
+        <>
+          {register && (
+            <>
               <label>
-                Email
+                {setup ? "Owner code" : "Invitation code"}
                 <input
-                  type="email"
+                  name="code"
                   required
-                  autoComplete="username"
-                  name="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  maxLength={254}
+                  autoComplete="off"
+                  spellCheck="false"
                 />
               </label>
+              {setup && (
+                <small>
+                  Run this in the project folder for a 30-minute code.
+                  <code>.venv/bin/python -m flask --app app owner-code</code>
+                </small>
+              )}
+            </>
+          )}
+          {user ? (
+            <PasswordField name="current" label="Current password" current />
+          ) : (
+            <label>
+              Email
+              <input
+                type="email"
+                required
+                autoComplete="username"
+                name="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                maxLength={254}
+              />
+            </label>
+          )}
+          {mode === "login" ? (
+            <>
+              <PasswordField label="Password" current />
+              <button
+                className="forgotLink"
+                type="button"
+                onClick={() => setMode("forgot")}
+              >
+                Forgot password?
+              </button>
+            </>
+          ) : (
+            <NewPassword />
+          )}
+          {user && <small>Other devices will be signed out.</small>}
+        </>
+      )}
+      <button className="watchButton" disabled={busy}>
+        {busy
+          ? mode === "login"
+            ? "Signing in…"
+            : "Saving…"
+          : mode === "settings"
+            ? saved
+              ? "Saved"
+              : "Save preferences"
+            : title}
+      </button>
+    </form>
+  );
+  const alert = error && <p role="alert">{error}</p>;
+  if (user)
+    return (
+      <>
+        <div className="profileHeading">
+          <div className="profileAvatar">{user.email[0].toUpperCase()}</div>
+          <div>
+            <h1>My account</h1>
+            <small>{user.email}</small>
+          </div>
+          <button
+            disabled={busy}
+            onClick={() =>
+              act(async () => {
+                await send("logout");
+                finish(true);
+              })
+            }
+          >
+            <LogOut size={15} />
+            Sign out
+          </button>
+        </div>
+        <div className="profileGrid">
+          <section className="card">
+            <h2>
+              {mode === "settings" ? (
+                <SlidersHorizontal size={18} />
+              ) : (
+                <KeyRound size={18} />
+              )}
+              {mode === "settings" ? "Preferences" : title}
+            </h2>
+            {form}
+            {alert}
+          </section>
+          <aside>
+            <section className="card">
+              <h2>
+                <KeyRound size={18} />
+                Security
+              </h2>
+              <button
+                disabled={busy}
+                onClick={() =>
+                  setMode(mode === "settings" ? "password" : "settings")
+                }
+              >
+                {mode === "settings"
+                  ? "Change password"
+                  : "Back to preferences"}
+              </button>
+            </section>
+            {user.owner && (
+              <section className="card">
+                <h2>
+                  <UserPlus size={18} />
+                  Invite someone
+                </h2>
+                <InviteForm />
+              </section>
             )}
-            {mode === "login" ? (
-              <>
-                <PasswordField label="Password" current />
-                <button
-                  className="forgotLink"
-                  type="button"
-                  onClick={() => setMode("forgot")}
-                >
-                  Forgot password?
-                </button>
-              </>
-            ) : (
-              <NewPassword />
-            )}
-            {user && <small>Other devices will be signed out.</small>}
-          </>
-        )}
-        <button className="watchButton" disabled={busy}>
-          {busy
-            ? mode === "login"
-              ? "Signing in…"
-              : "Saving…"
-            : mode === "settings"
-              ? "Save preferences"
-              : title}
-        </button>
-      </form>
-      {error && <p role="alert">{error}</p>}
-      {mode === "settings" && user.owner && <InviteForm />}
+          </aside>
+        </div>
+      </>
+    );
+  return (
+    <>
+      <div className="dialogTitle">
+        <h2 id="account-title">{title}</h2>
+      </div>
+      <small>
+        {setup
+          ? "Use the local owner code to claim the existing watches and price history."
+          : "Access your saved flights and email preferences."}
+      </small>
+      {form}
+      {alert}
       <div className="accountLinks">
-        {user ? (
-          <>
-            <button
-              onClick={() =>
-                setMode(mode === "settings" ? "password" : "settings")
-              }
-            >
-              {mode === "settings" ? "Change password" : "Back to account"}
-            </button>
-            <button
-              disabled={busy}
-              onClick={() =>
-                act(async () => {
-                  await send("logout");
-                  finish(true);
-                })
-              }
-            >
-              <LogOut size={15} />
-              Sign out
-            </button>
-          </>
-        ) : (
-          <>
-            {!setup && (
-              <small>
-                New here? Open your invitation email to create an account.
-              </small>
-            )}
-            <button onClick={close}>Continue as guest</button>
-          </>
+        {!setup && (
+          <small>
+            New here? Open your invitation email to create an account.
+          </small>
         )}
+        <button onClick={close}>Continue as guest</button>
       </div>
     </>
   );
@@ -618,22 +666,19 @@ function InviteForm() {
     <div className="invites">
       <form onSubmit={invite}>
         <label>
-          Invite someone by email
+          Email address
           <input
             type="email"
             name="email"
             required
             maxLength={254}
-            placeholder="Email address"
+            placeholder="name@example.com"
           />
         </label>
         <small>
           The link expires in seven days. Resending replaces the previous link.
         </small>
-        <button disabled={busy}>
-          <UserPlus size={16} />
-          {busy ? "Sending…" : "Send invitation"}
-        </button>
+        <button disabled={busy}>{busy ? "Sending…" : "Send invitation"}</button>
         {error && <p role="alert">{error}</p>}
         {notice && <small role="status">{notice}</small>}
       </form>

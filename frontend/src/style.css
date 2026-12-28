@@ -7,14 +7,11 @@ body {
   color: #142842;
   font: 15px/1.45 system-ui;
 }
-nav,
 main {
   max-width: 880px;
   padding: 0 22px;
   margin: auto;
 }
-nav,
-.navLinks,
 button,
 .line,
 .extras,
@@ -25,58 +22,9 @@ a {
   align-items: center;
   gap: 9px;
 }
-nav,
 .line,
 .extras {
   justify-content: space-between;
-}
-nav {
-  height: 52px;
-}
-.brand {
-  margin: 0;
-  color: #213956;
-  text-decoration: none;
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: -0.4px;
-  gap: 6px;
-}
-.brand svg {
-  color: #1766dc;
-}
-.navLinks {
-  gap: 3px;
-}
-.navLinks button {
-  font-size: 13px;
-  color: #53667d;
-  padding: 7px 10px;
-  gap: 6px;
-}
-.navLinks button:hover {
-  background: #eaf0f9;
-}
-.navLinks button[aria-pressed="true"] {
-  background: #e2ecfc;
-  color: #154fa9;
-}
-.navLinks span {
-  font-variant-numeric: tabular-nums;
-}
-@media (max-width: 520px) {
-  nav {
-    padding: 0 12px;
-  }
-  .navLinks button {
-    padding: 7px;
-  }
-  .navLinks button svg {
-    display: none;
-  }
-  .brand {
-    font-size: 15px;
-  }
 }
 button,
 input {
@@ -1653,15 +1601,6 @@ button:disabled {
   .fareGrid a {
     font-size: 10px;
   }
-  .navLinks button {
-    padding: 6px 5px;
-  }
-  .brand {
-    font-size: 14px;
-  }
-  nav {
-    gap: 2px;
-  }
   .controls {
     gap: 12px;
   }
@@ -1681,13 +1620,6 @@ button:disabled {
   }
 }
 @media (max-width: 420px) {
-  .brand {
-    font-size: 0;
-    gap: 0;
-  }
-  .brand svg {
-    width: 23px;
-  }
   .nearby,
   .explore {
     display: block;
@@ -1706,8 +1638,6 @@ button:disabled {
 }
 [data-theme="dark"]
   :is(
-    header,
-    nav,
     .card,
     dialog,
     .options,
@@ -1739,7 +1669,6 @@ button:disabled {
     .option:hover,
     .returnOption:hover,
     .skeleton,
-    .navLinks button:hover,
     .toolButtons button:hover,
     .choices button:hover,
     .nearby button,
@@ -1758,7 +1687,6 @@ button:disabled {
     strong,
     b,
     label,
-    .brand,
     .routeTitle,
     .flightTimes,
     .flightInfo,
@@ -1767,7 +1695,6 @@ button:disabled {
     .field,
     .links,
     .sorter select,
-    .navLinks button,
     .resultTabs button,
     .chooseReturn,
     .dayStrip b,
@@ -1836,9 +1763,6 @@ button:disabled {
 }
 .dayStrip a {
   width: auto;
-}
-.navLinks button[aria-label] svg {
-  display: block;
 }
 [data-theme="dark"]
   :is(.resultTabs span, .resultTabs [aria-selected="true"] span, .swap) {
@@ -1910,67 +1834,13 @@ button:disabled {
     display: none;
   }
 }
-.navLinks .watchCount {
-  display: inline-grid;
-  place-items: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 5px;
-  font-size: 12px;
-  font-weight: 650;
-  border-radius: 12px;
-  background: #dce8fa;
-  color: #194990;
-}
-[data-theme="dark"] .navLinks .watchCount {
-  background: #304966;
-  color: #e1edff;
-}
-.navLinks button[aria-pressed="true"] .watchCount {
-  background: #175dc1;
-  color: white;
-}
-[data-theme="dark"] .navLinks button[aria-pressed="true"] .watchCount {
-  background: #c4ddff;
-  color: #102f5a;
-}
 .profilePage {
   max-width: 540px;
   margin: 20px auto;
 }
-.profilePage .account {
-  margin-top: 16px;
-  padding: clamp(16px, 4vw, 28px);
-}
 .profilePage h1 {
   margin: 0;
   font-size: 26px;
-}
-.profilePage .account form {
-  gap: 16px;
-  margin: 22px 0;
-}
-.profilePage .account .field input {
-  padding: 0;
-  border: 0;
-  width: 0;
-  color: inherit;
-}
-.profilePage .account .options {
-  width: 100%;
-  max-width: 100%;
-}
-.profilePage .account select {
-  min-height: 44px;
-}
-.profilePage .account .watchButton {
-  min-height: 44px;
-}
-.profilePage [role="status"] {
-  color: #107453;
-}
-[data-theme="dark"] .profilePage [role="status"] {
-  color: #72ecc1;
 }
 .searchToast {
   position: fixed;
@@ -2002,4 +1872,22 @@ button:disabled {
 }
 .searchToast button:hover {
   background: #ffffff22;
+}
+
+/* Reserve space for the chevron even where individual controls reset padding. */
+@media (forced-colors: none) {
+  #root select:not([multiple]):not([size]) {
+    appearance: none;
+    padding-right: 34px;
+    background-image: url("/assets/chevron.svg");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    text-overflow: ellipsis;
+  }
+}
+@media (forced-colors: none) and (max-width: 540px) {
+  #root select:not([multiple]):not([size]) {
+    padding-right: 26px;
+    background-position: right 6px center;
+  }
 }

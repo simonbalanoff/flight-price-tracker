@@ -1,31 +1,27 @@
+import { navigate, followLink } from "./navigation";
 import { Accounts, AccountButton, useAccount, Profile } from "./Account";
-import { Travelers, Recent, Theme, Skeleton } from "./HomeTools";
-import { Preferences } from "./FareTools";
+import { Recent, Theme, Skeleton } from "./HomeTools";
+import SearchForm,{iso} from "./SearchForm";
 import { flags } from "./insights";
 import Watchlist from "./Dashboard";
 import { Results } from "./Flights";
 import { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
-import { DayPicker } from "react-day-picker";
+
 import {
   RefreshCw,
   Plane,
-  ArrowLeftRight,
+
   Search,
   Eye,
-  CalendarDays,
+
 } from "lucide-react";
-import Airport, { directory } from "./Airport";
+import { directory } from "./Airport";
 import "react-day-picker/style.css";
 import "./style.css";
+import "./navigation.css";
+import "./search.css";
 
-const iso = (d) =>
-  d &&
-  [
-    d.getFullYear(),
-    String(d.getMonth() + 1).padStart(2, "0"),
-    String(d.getDate()).padStart(2, "0"),
-  ].join("-");
 const display = (d) =>
   d?.toLocaleDateString("en-US", {
     month: "short",
@@ -38,124 +34,29 @@ async function get(path) {
   return response.json();
 }
 
-const params = new URLSearchParams(location.search);
-const profilePage = location.pathname === "/profile";
-const resultsPage = location.pathname === "/results";
-const parseDay = (key) => {
-  const value = params.get(key);
-  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
-  const day = new Date(value + "T00:00:00");
-  return iso(day) === value ? day : undefined;
-};
-const trip = {
-  origin: params.get("origin") || "",
-  destination: params.get("destination") || "",
-  depart: iso(parseDay("depart")),
-  back: iso(parseDay("back")),
-  target: Number(params.get("target")) || 0,
-  adults: Number(params.get("adults") || 1),
-  children: Number(params.get("children") || 0),
-  cabin: params.get("cabin") || "economy",
-  airlines: [
-    ...new Set(
-      (params.get("codes") || "").toUpperCase().split(/[, ]+/).filter(Boolean),
-    ),
-  ].sort(),
-  ...Object.fromEntries(
-    Object.keys(flags).map((k) => [k, params.get(k) === "1"]),
-  ),
-  minStops: Number(params.get("minStops") || 0),
-  maxStops: params.has("maxStops")
-    ? Number(params.get("maxStops"))
-    : params.has("nonstop")
-      ? 0
-      : null,
-};
-
-function StopRange({ maximum }) {
-  const [min, setMin] = useState(trip.minStops);
-  const [max, setMax] = useState(maximum ?? "");
-  const options = [0, 1, 2, 3].map((n) => (
-    <option key={n} value={n}>
-      {n}
-    </option>
-  ));
-  return (
-    <>
-      <label>
-        Min stops
-        <select
-          name="minStops"
-          value={min}
-          onChange={(e) => {
-            const next = Number(e.target.value);
-            setMin(next);
-            if (max !== "" && next > max) setMax(next);
-          }}
-        >
-          {options}
-        </select>
-      </label>
-      <label>
-        Max stops
-        <select
-          name="maxStops"
-          value={max}
-          onChange={(e) => {
-            const next = e.target.value === "" ? "" : Number(e.target.value);
-            setMax(next);
-            if (next !== "" && next < min) setMin(next);
-          }}
-        >
-          <option value="">Any</option>
-          {options}
-        </select>
-      </label>
-    </>
-  );
-}
-
-function App() {
-  const { user, open } = useAccount();
-  const defaults =
-    !resultsPage && !params.has("origin") && user
-      ? {
-          ...trip,
-          origin: user.origin,
-          cabin: user.cabin,
-          maxStops: user.maxStops,
-        }
-      : trip;
-
-  const [watching, setWatching] = useState(
-    !!user && location.hash === "#watching",
-  );
-
-  const [rows, setRows] = useState(undefined);
-
-  const activeCount = rows?.filter((w) => w.status !== "ended").length || 0;
+function Router() {
+  const { user } = useAccount();
+  const [airportError, setAirportError] = useState(false);
+  const [page, setPage] = useState(0);
   useEffect(() => {
-    function sync() {
-      setWatching(!!user && location.hash === "#watching");
+    let previous = location.pathname + location.search;
+    function sync(event) {
+      const next = location.pathname + location.search;
+      if (event.type === "appnavigate" || previous !== next)
+        setPage((n) => n + 1);
+      previous = next;
     }
+    window.addEventListener("appnavigate", sync);
     window.addEventListener("popstate", sync);
-    return () => window.removeEventListener("popstate", sync);
+    document.addEventListener("click", followLink);
+    return () => {
+      window.removeEventListener("appnavigate", sync);
+      window.removeEventListener("popstate", sync);
+      document.removeEventListener("click", followLink);
+    };
   }, []);
   const [airports, setAirports] = useState([]);
-  const [route, setRoute] = useState([defaults.origin, trip.destination]);
-  const [round, setRound] = useState(!!trip.back);
-  const [dates, setDates] = useState({
-    from: parseDay("depart"),
-    to: parseDay("back"),
-  });
-  const [toast, setToast] = useState(() =>
-    location.pathname === "/" ? sessionStorage.getItem("searchError") : null,
-  );
-  useEffect(() => {
-    if (toast) sessionStorage.removeItem("searchError");
-  }, [toast]);
-  const [result, setResult] = useState({});
-  const [busy, setBusy] = useState(resultsPage);
+  const [rows, setRows] = useState(undefined);
   const requestNumber = useRef(0);
   async function refresh() {
     if (!user) {
@@ -176,82 +77,107 @@ function App() {
     get("airports")
       .then(directory)
       .then(setAirports)
-      .catch(
-        () =>
-          !resultsPage &&
-          setResult({
-            error: "Autocomplete unavailable. Enter airport codes.",
-          }),
-      );
+      .catch(() => setAirportError(true));
     return () => clearInterval(timer);
   }, []);
-  function pick(day) {
-    setResult({});
-    setDates(
-      round && dates.from && !dates.to && day >= dates.from
-        ? { ...dates, to: day }
-        : { from: day },
-    );
-  }
-  async function submit(e) {
-    e.preventDefault();
-    if (!dates.from || (round && !dates.to)) {
-      setResult({
-        error: "Select a " + (!dates.from ? "departure" : "return") + " date.",
-      });
-      return;
+  return <App key={page} {...{ airports, airportError, rows, refresh }} />;
+}
+function App({ airports, airportError, rows, refresh }) {
+  const [{ params, profilePage, resultsPage, parseDay, trip }] = useState(
+    () => {
+      const params = new URLSearchParams(location.search);
+      const profilePage = location.pathname === "/profile";
+      const resultsPage = location.pathname === "/results";
+      const parseDay = (key) => {
+        const value = params.get(key);
+        if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
+        const day = new Date(value + "T00:00:00");
+        return iso(day) === value ? day : undefined;
+      };
+      const trip = {
+        origin: params.get("origin") || "",
+        destination: params.get("destination") || "",
+        depart: iso(parseDay("depart")),
+        back: iso(parseDay("back")),
+        target: Number(params.get("target")) || 0,
+        adults: Number(params.get("adults") || 1),
+        children: Number(params.get("children") || 0),
+        cabin: params.get("cabin") || "economy",
+        airlines: [
+          ...new Set(
+            (params.get("codes") || "")
+              .toUpperCase()
+              .split(/[, ]+/)
+              .filter(Boolean),
+          ),
+        ].sort(),
+        ...Object.fromEntries(
+          Object.keys(flags).map((k) => [k, params.get(k) === "1"]),
+        ),
+        minStops: Number(params.get("minStops") || 0),
+        maxStops: params.has("maxStops")
+          ? Number(params.get("maxStops"))
+          : params.has("nonstop")
+            ? 0
+            : null,
+      };
+
+      return { params, profilePage, resultsPage, parseDay, trip };
+    },
+  );
+
+  const { user, open } = useAccount();
+  const defaults =
+    !resultsPage && !params.has("origin") && user
+      ? {
+          ...trip,
+          origin: user.origin,
+          cabin: user.cabin,
+          maxStops: user.maxStops,
+        }
+      : trip;
+
+  const [watching, setWatching] = useState(
+    !!user && location.hash === "#watching",
+  );
+
+  const activeCount = rows?.filter((w) => w.status !== "ended").length || 0;
+  useEffect(() => {
+    function sync() {
+      setWatching(!!user && location.hash === "#watching");
     }
-    const fields = new FormData(e.currentTarget);
-    const [origin, destination] = route.map((text) =>
-      text.split(" · ")[0].trim().toUpperCase(),
-    );
-    const query = new URLSearchParams({
-      origin,
-      destination,
-      depart: iso(dates.from),
-    });
-    if (dates.to) query.set("back", iso(dates.to));
-    if (origin === trip.origin && destination === trip.destination) {
-      for (const [key, value] of params) {
-        if (
-          ![
-            "origin",
-            "destination",
-            "depart",
-            "back",
-            "target",
-            "minStops",
-            "maxStops",
-            "nonstop",
-            "tab",
-            "codes",
-            "adults",
-            "children",
-            "cabin",
-            ...Object.keys(flags),
-          ].includes(key)
-        )
-          query.append(key, value);
-      }
-    }
-    for (const [key, value] of fields) if (value) query.append(key, value);
-    location.assign("/results?" + query);
-  }
+    window.addEventListener("popstate", sync);
+    return () => window.removeEventListener("popstate", sync);
+  }, []);
+
+  const [toast, setToast] = useState(() =>
+    location.pathname === "/" ? sessionStorage.getItem("searchError") : null,
+  );
+  useEffect(() => {
+    if (toast) sessionStorage.removeItem("searchError");
+  }, [toast]);
+  const [result, setResult] = useState({});
+  const [busy, setBusy] = useState(resultsPage);
   useEffect(() => {
     if (!resultsPage) return;
+    const controller = new AbortController();
     function failed(message) {
+      if (controller.signal.aborted) return;
       const query = new URLSearchParams(location.search);
       query.delete("fresh");
       query.delete("tab");
       sessionStorage.setItem("searchError", message);
-      location.replace("/?" + query);
+      navigate("/?" + query, true);
     }
     async function load() {
       try {
         const response = await fetch("/api/search", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          signal: AbortSignal.timeout(30000),
+          signal: AbortSignal.any([
+            controller.signal,
+            AbortSignal.timeout(30000),
+          ]),
           body: JSON.stringify({
             ...trip,
             cache: true,
@@ -260,6 +186,7 @@ function App() {
           }),
         });
         const data = await response.json();
+        if (controller.signal.aborted) return;
         if (!response.ok || !data.fares?.length)
           return failed(
             data.error || "No flights found. Try changing your search.",
@@ -285,22 +212,22 @@ function App() {
       setBusy(false);
     }
     load();
+    return () => controller.abort();
   }, []);
   return (
     <>
-      <header>
+      <header className="appHeader">
         <nav aria-label="Main">
-          <a className="brand" href="/">
-            <Plane size={19} />
-            Flight Tracker
+          <a className="brand" href="/" aria-label="Flight Tracker home">
+            <Plane size={21} />
+            <span>Flight Tracker</span>
           </a>
           <div className="navLinks">
-            <Theme />
             <button
-              aria-pressed={!watching && !profilePage}
+              aria-current={!watching && !profilePage ? "page" : undefined}
               onClick={() => {
-                if (profilePage) {
-                  location.assign("/");
+                if (profilePage || (resultsPage && !watching)) {
+                  navigate(resultsPage ? "/" + location.search : "/");
                   return;
                 }
                 history.replaceState(
@@ -312,10 +239,10 @@ function App() {
               }}
             >
               <Search size={15} />
-              {resultsPage ? "Results" : "Search"}
+              Search
             </button>
             <button
-              aria-pressed={watching}
+              aria-current={watching ? "page" : undefined}
               onClick={() => {
                 if (!user) {
                   open();
@@ -337,7 +264,10 @@ function App() {
                 <span className="watchCount">{activeCount}</span>
               )}
             </button>
-            <AccountButton />
+          </div>
+          <div className="navTools">
+            <Theme />
+            <AccountButton active={profilePage && !watching} />
           </div>
         </nav>
       </header>
@@ -355,102 +285,8 @@ function App() {
           {!resultsPage && !profilePage && (
             <>
               <h1>Find a flight</h1>
-              <form onSubmit={submit} onChange={() => setResult({})}>
-                <fieldset className="card panel" disabled={busy}>
-                  <div className="controls">
-                    <div className="tabs">
-                      {["One way", "Round trip"].map((text, i) => (
-                        <button
-                          type="button"
-                          key={text}
-                          aria-pressed={round === !!i}
-                          onClick={() => {
-                            if (round !== !!i) {
-                              setRound(!!i);
-                              setDates({ from: dates.from });
-                              setResult({});
-                            }
-                          }}
-                        >
-                          {text}
-                        </button>
-                      ))}
-                    </div>
-                    <div className="route">
-                      {["From", "To"].map((label, i) => (
-                        <Airport
-                          key={label}
-                          label={label}
-                          airports={airports}
-                          value={route[i]}
-                          onChange={(text) => {
-                            setRoute(
-                              route.map((old, j) => (i === j ? text : old)),
-                            );
-                            setResult({});
-                          }}
-                        />
-                      ))}
-                      <button
-                        className="swap"
-                        type="button"
-                        aria-label="Swap airports"
-                        onClick={() => {
-                          setRoute([...route].reverse());
-                          setResult({});
-                        }}
-                      >
-                        <ArrowLeftRight size={16} />
-                      </button>
-                    </div>
-                    <div className="extras">
-                      <label>
-                        Target price{" "}
-                        <div className="field">
-                          $
-                          <input
-                            type="number"
-                            min="1"
-                            name="target"
-                            max="9999999"
-                            defaultValue={trip.target || ""}
-                            placeholder="Optional"
-                          />
-                        </div>
-                      </label>
-                      <StopRange maximum={defaults.maxStops} />
-                    </div>
-                    <Travelers trip={defaults} />
-                    <Preferences trip={trip} />
-                    <div className="summary" aria-live="polite">
-                      <CalendarDays size={18} />
-                      {display(dates.from) || "Select departure"}
-                      {round &&
-                        dates.from &&
-                        " – " + (display(dates.to) || "Select return")}
-                    </div>
-                  </div>
-                  <div className="calendar">
-                    <DayPicker
-                      mode={round ? "range" : "single"}
-                      selected={round ? dates : dates.from}
-                      onSelect={(_, day) => pick(day)}
-                      disabled={{
-                        before: new Date(new Date().setHours(0, 0, 0, 0)),
-                      }}
-                      startMonth={new Date()}
-                      defaultMonth={dates.from}
-                    />
-                  </div>
-
-                  <button className="primary">
-                    <Search size={19} />
-                    {busy ? "Checking fares…" : "Search flights"}
-                  </button>
-                </fieldset>
-              </form>
-              {user && <Recent />}
-              {result.error && <p role="alert">{result.error}</p>}
+<SearchForm trip={defaults} {...{airports,airportError}}/>
+{user && <Recent />}
             </>
           )}
           {resultsPage && (
@@ -468,7 +304,7 @@ function App() {
                       onClick={() => {
                         const url = new URL(location.href);
                         url.searchParams.set("fresh", "1");
-                        location.replace(url);
+                        navigate(url, true);
                       }}
                     >
                       <RefreshCw size={14} />
@@ -480,7 +316,7 @@ function App() {
               {busy ? (
                 <Skeleton />
               ) : (
-                <Results rows={rows} refresh={refresh} result={result} />
+                <Results rows={rows} refresh={refresh} result={result} editor={<SearchForm trip={trip} {...{airports,airportError}} editing/>} />
               )}
             </>
           )}
@@ -494,6 +330,6 @@ function App() {
 }
 createRoot(document.getElementById("root")).render(
   <Accounts>
-    <App />
+    <Router />
   </Accounts>,
 );

@@ -1,12 +1,10 @@
-import { useState, useEffect } from "react";
+import { createContext, useContext, useState, useEffect } from "react";
 import { useAccount, send } from "./Account";
 
-export default function EmailSettings({ watch, refresh }) {
-  const { user } = useAccount();
+import { CalendarClock, TrendingDown, Target } from "lucide-react";
+const Notifications = createContext(null);
+export function NotificationProvider({ children }) {
   const [settings, setSettings] = useState(null);
-  const [sent, setSent] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   useEffect(() => {
     fetch("/api/alerts")
@@ -17,6 +15,19 @@ export default function EmailSettings({ watch, refresh }) {
       .then(setSettings)
       .catch(() => setError("Couldn’t load email settings."));
   }, []);
+  return (
+    <Notifications.Provider value={{ settings, setSettings, loadError: error }}>
+      {children}
+    </Notifications.Provider>
+  );
+}
+export default function EmailSettings({ watch, refresh }) {
+  const { user } = useAccount();
+  const { settings, setSettings, loadError } = useContext(Notifications);
+  const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
   async function act(task) {
     setBusy(true);
     setError("");
@@ -29,13 +40,13 @@ export default function EmailSettings({ watch, refresh }) {
       setBusy(false);
     }
   }
-  if (!settings) return <small>{error || "Loading email settings…"}</small>;
+  if (!settings) return <small>{loadError || "Loading notifications…"}</small>;
   const rule = watch?.mail || settings.defaults;
   async function save(values) {
     const next = await send("alerts", { ...values, watch: watch?.id || 0 });
     setSettings(next);
     await refresh();
-    setNotice("Email settings saved.");
+    setNotice("Saved");
   }
   function submit(e) {
     e.preventDefault();
@@ -45,24 +56,25 @@ export default function EmailSettings({ watch, refresh }) {
       save({
         hours: Number(data.get("hours")),
         crossing: data.has("crossing"),
-        percent: percent === "" ? null : Number(percent),
+        percent:
+          percent === "custom"
+            ? Number(data.get("threshold"))
+            : percent === ""
+              ? null
+              : Number(percent),
         ...(!watch && { pause: data.has("pause") }),
       }),
     );
   }
   return (
     <section className="emailPrefs">
-      <b>{watch ? "Email for this watch" : "Email updates"}</b>
-      <small>
-        {user.email} · {settings.verified ? "Verified" : "Not verified"}
-        {settings.paused ? " · All email paused" : ""}
-      </small>
+      <div className="mailRecipient">
+        <strong>{watch ? "This watch" : "Email notifications"}</strong>
+        <small>{user.email}</small>
+      </div>
+      {watch && settings.paused && <p>All notifications are paused.</p>}
       {!settings.available ? (
-        <p>
-          {user.owner
-            ? "Add your SMTP settings to mail.toml to enable sending. You can save preferences now."
-            : "The owner hasn’t configured email yet. You can save preferences now."}
-        </p>
+        <p>Email delivery is unavailable.</p>
       ) : (
         !settings.verified && (
           <>
@@ -78,7 +90,7 @@ export default function EmailSettings({ watch, refresh }) {
                 })
               }
             >
-              {sent ? "Resend code" : "Send verification code"}
+              {sent ? "Resend code" : "Verify email"}
             </button>
             {sent && (
               <form
@@ -109,59 +121,47 @@ export default function EmailSettings({ watch, refresh }) {
         )
       )}
       <form
+        onChange={() => setNotice("")}
         onSubmit={submit}
         key={JSON.stringify([rule, watch?.mail, settings.paused])}
       >
-        <div className="mailFields">
-          <label>
+        <fieldset disabled={busy}>
+          <label className="mailRow">
+            <CalendarClock size={17} />
             Scheduled updates
             <select name="hours" defaultValue={rule.hours}>
-              <option value="0">No scheduled email</option>
-              <option value="6">Every fare check</option>
+              <option value="0">Off</option>
+              <option value="6">Every 6 hours</option>
               <option value="24">Daily</option>
               <option value="168">Weekly</option>
             </select>
           </label>
-          <label>
-            Price drop (%)
+          <DropRule percent={rule.percent} />
+          <label className="mailRow">
+            <Target size={17} />
+            {watch?.target ? "At or below $" + watch.target : "Target reached"}
             <input
-              name="percent"
-              type="number"
-              min="0"
-              max="100"
-              placeholder="Off"
-              defaultValue={rule.percent ?? ""}
+              role="switch"
+              type="checkbox"
+              name="crossing"
+              defaultChecked={rule.crossing}
             />
           </label>
-        </div>
-        <label>
-          <input
-            type="checkbox"
-            name="crossing"
-            defaultChecked={rule.crossing}
-          />{" "}
-          Email when the fare reaches or falls below{" "}
-          {watch?.target ? "$" + watch.target : "the watch target"}
-        </label>
-        <small>
-          Special alerts go out when a check finds a new target crossing or a
-          qualifying drop since the previous successful check. Enter 0 for any
-          drop or leave blank to disable drop alerts. Checks run every six
-          hours.
-        </small>
-        {!watch && (
-          <label>
-            <input
-              type="checkbox"
-              name="pause"
-              defaultChecked={settings.paused}
-            />{" "}
-            Pause all email, including custom watches
-          </label>
-        )}
+          {!watch && (
+            <label className="mailRow">
+              Pause all notifications
+              <input
+                role="switch"
+                type="checkbox"
+                name="pause"
+                defaultChecked={settings.paused}
+              />
+            </label>
+          )}
+        </fieldset>
         <div className="mailButtons">
           <button className="watchButton" disabled={busy}>
-            Save {watch ? "watch" : "defaults"}
+            {busy ? "Saving…" : "Save"}
           </button>
           {watch?.mail && (
             <button
@@ -169,13 +169,58 @@ export default function EmailSettings({ watch, refresh }) {
               type="button"
               onClick={() => act(() => save({ inherit: true }))}
             >
-              Use account defaults
+              Reset to defaults
             </button>
           )}
+          {notice && <small role="status">{notice}</small>}
         </div>
       </form>
       {error && <p role="alert">{error}</p>}
-      {notice && <small role="status">{notice}</small>}
     </section>
+  );
+}
+
+function DropRule({ percent }) {
+  const choices = [0, 5, 10, 15, 20];
+  const [value, setValue] = useState(
+    percent == null
+      ? ""
+      : choices.includes(percent)
+        ? String(percent)
+        : "custom",
+  );
+  return (
+    <>
+      <label className="mailRow">
+        <TrendingDown size={17} />
+        Price drops
+        <select
+          name="percent"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+        >
+          <option value="">Off</option>
+          {choices.map((n) => (
+            <option key={n} value={n}>
+              {n ? n + "% or more" : "Any drop"}
+            </option>
+          ))}
+          <option value="custom">Custom</option>
+        </select>
+      </label>
+      {value === "custom" && (
+        <label className="mailRow">
+          Minimum drop (%)
+          <input
+            name="threshold"
+            type="number"
+            required
+            min="1"
+            max="100"
+            defaultValue={percent || ""}
+          />
+        </label>
+      )}
+    </>
   );
 }

@@ -1,5 +1,6 @@
 export const sorting = {
   price: "Price",
+  best: "Best",
   duration: "Travel time",
   leave: "Departure",
   arrive: "Arrival",
@@ -103,6 +104,7 @@ export function matches(f, c) {
   );
 }
 function value(f, key) {
+  if(key==="best")return f.duration==null?null:f.price+f.duration/3+25*f.via.length;
   if (key === "stops") return f.via.length;
   if (key === "arrive")
     return (
